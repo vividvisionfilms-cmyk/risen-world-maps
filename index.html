@@ -19,7 +19,7 @@ html,body{margin:0;height:100%;background:#03050b;color:#fff;font-family:system-
 #infobtn{position:fixed;top:calc(40px + env(safe-area-inset-top));right:10px;z-index:61;min-height:40px;padding:0 12px;font:700 11px system-ui;letter-spacing:1px;color:#e6d8ff;background:rgba(20,10,36,.9);border:1px solid rgba(198,155,255,.6);border-radius:6px;display:none}
 @media (min-width:900px){#r8mapui .legend.closed{display:block}#infobtn{display:none!important}}
 </style></head><body>
-<div id="loading">LOADING THE WORLD MAPS…<br>building the globes</div>
+<div id="loading">LOADING THE WORLD MAPS…<br>building the globes (a few seconds on a phone)</div>
 <button id="infobtn" type="button">KINGDOMS + ZODIAC</button>
 <div id="dock">
   <button class="v" data-v="globe" type="button">9180 EARTH</button>
@@ -61,7 +61,16 @@ html,body{margin:0;height:100%;background:#03050b;color:#fff;font-family:system-
   const up = e => { pts.delete(e.pointerId); if (pts.size < 2) d0 = 0; }; addEventListener('pointerup', up); addEventListener('pointercancel', up);
   // keep the map screen open (closing just reopens it)
   const close0 = M.screen.close; M.screen.close = () => { close0(); setTimeout(() => { M.screen.open(); M.setView(view); }, 0); };
-  setTimeout(() => { try { M.screen.open(); go('globe'); document.getElementById('loading').remove(); } catch (err) { document.getElementById('loading').textContent = 'MAP ERROR: ' + err.message; } }, 60);
+  // 1.35b: say clearly when the phone can't draw 3D, instead of a blank screen
+  const say = (msg) => { let d = document.getElementById('loading'); if (!d) { d = document.createElement('div'); d.id = 'loading'; document.body.appendChild(d); } d.style.display = 'grid'; d.innerHTML = '<div style="max-width:300px;text-align:center;line-height:1.6">' + msg + '<br><br><button id="toRealm" style="min-height:44px;padding:0 16px;font:700 12px system-ui;color:#140a24;background:#c69bff;border:0;border-radius:6px">OPEN THE REALM MAP</button></div>'; document.getElementById('toRealm').onclick = () => { d.remove(); go('realm'); }; };
+  addEventListener('risenmaps:fail', e => say(e.detail === 'context-lost' ? 'THE 3D MAP RAN OUT OF PHONE MEMORY.<br>Close other tabs, then reload this page.' : 'THIS BROWSER COULD NOT START 3D (WebGL).<br>Try Safari or Chrome, and make sure iOS is up to date.'));
+  const gl = (() => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } })();
+  setTimeout(() => { try {
+    if (!window.THREE) { say('THE 3D ENGINE DID NOT DOWNLOAD.<br>Check your connection and reload.'); return; }
+    if (!gl) { M.screen.open(); say('THIS BROWSER COULD NOT START 3D (WebGL).<br>Try Safari or Chrome, and make sure iOS is up to date.'); return; }
+    M.screen.open(); go('globe');
+    requestAnimationFrame(() => requestAnimationFrame(() => { const L = document.getElementById('loading'); if (L && !window.RISEN_MAPS_STATUS) L.remove(); }));
+  } catch (err) { say('MAP ERROR: ' + err.message); } }, 60);
 }
 </script>
 </body></html>

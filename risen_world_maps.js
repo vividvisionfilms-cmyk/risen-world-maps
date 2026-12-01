@@ -64,7 +64,10 @@
     season() { const f = this.yearFrac(); return f < 0.125 || f >= 0.875 ? 'SPRING EQUINOX' : f < 0.375 ? 'SUMMER SOLSTICE' : f < 0.625 ? 'AUTUMN EQUINOX' : 'WINTER SOLSTICE'; },
     label() { return 'DAY ' + this.day + ' · ' + this.phase() + ' ' + this.clock() + ' · ' + this.season().split(' ')[0]; },
   };
-  let amb = null, keyL = null, pivot9 = null, sys9 = null;
+  let amb = null, keyL = null, pivot9 = null, sys9 = null, sys9At = 0;
+  // Build 1.35b: phones get lighter textures, a lower pixel ratio, and the heavy parts built after the first frame
+  const LITE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '') || !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);
+  const mapFail = why => { window.RISEN_MAPS_STATUS = why; try { window.dispatchEvent(new CustomEvent('risenmaps:fail', { detail: why })); } catch (e) {} };
   let THREE = null, ren = null, scene = null, cam = null, tilt = null, globe = null, clouds = null, glow = null, ringMark = null, canvas = null, raf = 0;
   let mode = null, spin = { y: 0, x: 0, vy: 0.05, dist: 3.4 }, target = null;
 
@@ -79,7 +82,7 @@
     return (x, y, oct) => { let t = 0, a = 1, fr = 1, n = 0; for (let i = 0; i < (oct || 5); i++) { t += n2(x * fr, y * fr) * a; n += a; a *= 0.5; fr *= 2; } return t / n; };
   }
   function globeTexture() {
-    const W = 1024, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); if (!x || !x.createImageData) return null;
+    const W = LITE ? 512 : 1024, H = W / 2, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); if (!x || !x.createImageData) return null;
     const N = makeNoise(9180), N2 = makeNoise(8080), img = x.createImageData(W, H), d = img.data;
     const blobs = [[0.5, 0.37, 0.13, 0.16, 1], [0.17, 0.3, 0.1, 0.14, 0.7], [0.82, 0.27, 0.11, 0.12, 0.6], [0.72, 0.66, 0.09, 0.12, 0.8], [0.3, 0.7, 0.1, 0.1, 0.6], [0.95, 0.55, 0.06, 0.1, 0.5], [0.05, 0.6, 0.05, 0.08, 0.5]];
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
@@ -123,12 +126,13 @@
     if (ren) return true; THREE = window.THREE; if (!THREE) return false;
     canvas = document.createElement('canvas'); canvas.id = 'r8map3d'; Object.assign(canvas.style, { touchAction: 'none', position: 'fixed', inset: '0', width: '100vw', height: '100vh', zIndex: '14', display: 'none', pointerEvents: 'none' });
     document.body.appendChild(canvas);
-    try { ren = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); } catch (e) { ren = null; return false; }
-    ren.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); if (THREE.SRGBColorSpace) ren.outputColorSpace = THREE.SRGBColorSpace;
+    try { ren = new THREE.WebGLRenderer({ canvas, antialias: !LITE, alpha: true, powerPreference: 'low-power' }); } catch (e) { ren = null; mapFail('no-webgl'); return false; }
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); mapFail('context-lost'); }, false);
+    ren.setPixelRatio(Math.min(LITE ? 1.5 : 2, window.devicePixelRatio || 1)); if (THREE.SRGBColorSpace) ren.outputColorSpace = THREE.SRGBColorSpace;
     scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(35, 1, 0.1, 220); cam.position.set(0, 0, 3.4);
     amb = new THREE.AmbientLight(0x8899bb, 0.6); scene.add(amb); const sun = keyL = new THREE.DirectionalLight(0xfff2dd, 2.4); sun.position.set(3, 1.5, 4); scene.add(sun);
     tilt = new THREE.Group(); scene.add(tilt);
-    pivot9 = new THREE.Group(); tilt.add(pivot9); sys9 = buildSolar({ dead: true, sun: true }); sys9.position.set(-7, 0, 0); pivot9.add(sys9);   // Build 1.34: the 9180 solar system, dead and cut off
+    pivot9 = new THREE.Group(); tilt.add(pivot9); sys9At = performance.now() + (LITE ? 1800 : 80);   /* 1.35b: the 9180 solar system is built a moment after the first frame */   // Build 1.34: the 9180 solar system, dead and cut off
     globe = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), new THREE.MeshStandardMaterial({ map: globeTexture(), roughness: 0.85, metalness: 0.05 })); tilt.add(globe);
     clouds = new THREE.Mesh(new THREE.SphereGeometry(1.015, 64, 48), new THREE.MeshStandardMaterial({ map: cloudTexture(), transparent: true, depthWrite: false, roughness: 1 })); tilt.add(clouds);
     glow = new THREE.Mesh(new THREE.SphereGeometry(1.08, 48, 32), new THREE.ShaderMaterial({ transparent: true, side: THREE.BackSide, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -138,7 +142,7 @@
     ringMark = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.006, 8, 32), new THREE.MeshBasicMaterial({ color: 0xc69bff })); globe.add(ringMark);
     { const lat = (0.5 - REALM.v) * Math.PI, phi = REALM.u * TAU, th = Math.PI / 2 - lat; const p = new THREE.Vector3(-Math.cos(phi) * Math.sin(th), Math.cos(th), Math.sin(phi) * Math.sin(th)).multiplyScalar(1.01);
       ringMark.position.copy(p); ringMark.lookAt(p.clone().multiplyScalar(2)); ringMark.visible = false;   // Build 1.35: the Tower World model stands here now
-      towerWorld = buildTowerWorld(); towerWorld.position.copy(p).multiplyScalar(0.995 / 1.01); towerWorld.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p.clone().normalize()); globe.add(towerWorld); }
+      setTimeout(() => { try { towerWorld = buildTowerWorld(); towerWorld.position.copy(p).multiplyScalar(0.995 / 1.01); towerWorld.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p.clone().normalize()); globe.add(towerWorld); } catch (e) { console.error(e); } }, LITE ? 700 : 50); }   // 1.35b: after the first frame
     // stars
     { const g = new THREE.BufferGeometry(), n = 900, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const v = new THREE.Vector3().randomDirection().multiplyScalar(30 + Math.random() * 20); a.set([v.x, v.y, v.z], i * 3); }
       g.setAttribute('position', new THREE.BufferAttribute(a, 3)); scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.08 }))); }
@@ -152,7 +156,7 @@
   // and the eight Outer Ring cities (the tower tribes) near the rim.
   const TW_SCALE = 0.15; let towerWorld = null;
   function twTopTexture() {
-    const W = 1024, c = document.createElement('canvas'); c.width = c.height = W; const x = c.getContext('2d'); if (!x || !x.createImageData) return null;
+    const W = LITE ? 512 : 1024, c = document.createElement('canvas'); c.width = c.height = W; const x = c.getContext('2d'); if (!x || !x.createImageData) return null;
     const N = makeNoise(2320), img = x.createImageData(W, W), d = img.data, H = W / 2;
     for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
       const px = (i - H) / H, pz = (j - H) / H, r = Math.hypot(px, pz), a = Math.atan2(pz, px), n = N(px * 6 + 3, pz * 6 - 2, 4), n2 = N(px * 22, pz * 22, 3);
@@ -535,7 +539,7 @@
     raf = requestAnimationFrame(loop); const dt = Math.min(0.05, (t - (last || t)) / 1000); last = t;
     if (target) { const k = 1 - Math.exp(-dt * (target.rate || 1.2)); spin.y += (target.y - spin.y) * k; spin.x += (target.x - spin.x) * k; spin.dist += (target.dist - spin.dist) * k; spin.cx = (spin.cx || 0) + (((target.cx != null ? target.cx : 0)) - (spin.cx || 0)) * k; for (const kk of ['cy', 'ly', 'lz']) spin[kk] = (spin[kk] || 0) + ((target[kk] || 0) - (spin[kk] || 0)) * k; }
     else spin.y += spin.vy * dt;   // free spin (globe after a drag, or the seven realms)
-    if (pivot9) { pivot9.rotation.y = spin.y; pivot9.visible = tilt.visible && mode === 'screen'; if (pivot9.visible) sys9.userData.update(t, (CLOCK.day - 1) + CLOCK.hours / 24, spin.dist); }
+    if (pivot9) { pivot9.rotation.y = spin.y; pivot9.visible = tilt.visible && mode === 'screen'; if (pivot9.visible && !sys9 && (t > sys9At || spin.dist > 4.2 || (target && target.dist > 4.2))) { sys9 = buildSolar({ dead: true, sun: true }); sys9.position.set(-7, 0, 0); pivot9.add(sys9); } if (pivot9.visible && sys9) sys9.userData.update(t, (CLOCK.day - 1) + CLOCK.hours / 24, spin.dist); }
     globe.rotation.y = spin.y; clouds.rotation.y = spin.y + t * 0.00002; tilt.rotation.x = spin.x; cam.position.set(spin.cx || 0, spin.cy || 0, spin.dist); cam.lookAt(spin.cx || 0, spin.ly || 0, spin.lz || 0);
     ringMark.scale.setScalar(1 + Math.sin(t * 0.006) * 0.25);
     if (towerWorld) { const near = spin.dist < 2.05 && tilt.visible; towerWorld.userData.labels.forEach(l => { l.visible = near; }); towerWorld.userData.glows.forEach((g, k) => { g.material.color.offsetHSL(0, 0, 0); g.scale.setScalar(1 + Math.sin(t * 0.004 + k) * 0.2); }); }
