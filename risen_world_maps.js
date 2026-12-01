@@ -142,7 +142,10 @@
     ringMark = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.006, 8, 32), new THREE.MeshBasicMaterial({ color: 0xc69bff })); globe.add(ringMark);
     { const lat = (0.5 - REALM.v) * Math.PI, phi = REALM.u * TAU, th = Math.PI / 2 - lat; const p = new THREE.Vector3(-Math.cos(phi) * Math.sin(th), Math.cos(th), Math.sin(phi) * Math.sin(th)).multiplyScalar(1.01);
       ringMark.position.copy(p); ringMark.lookAt(p.clone().multiplyScalar(2)); ringMark.visible = false;   // Build 1.35: the Tower World model stands here now
-      setTimeout(() => { try { towerWorld = buildTowerWorld(); towerWorld.position.copy(p).multiplyScalar(0.995 / 1.01); towerWorld.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p.clone().normalize()); globe.add(towerWorld); } catch (e) { console.error(e); } }, LITE ? 700 : 50); }   // 1.35b: after the first frame
+      setTimeout(() => { try { towerWorld = buildTowerWorld(); towerWorld.position.copy(p).multiplyScalar(0.995 / 1.01); towerWorld.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p.clone().normalize()); globe.add(towerWorld); towerTribes.push(towerWorld);
+        TRIBES_9180.forEach((TR, k) => setTimeout(() => { try { const t = buildTowerWorld(TR), lat = (0.5 - TR.v) * Math.PI, phi = TR.u * TAU, th = Math.PI / 2 - lat, q = new THREE.Vector3(-Math.cos(phi) * Math.sin(th), Math.cos(th), Math.sin(phi) * Math.sin(th));
+          t.position.copy(q).multiplyScalar(0.993); t.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), q); t.rotateY(TR.spin || 0); globe.add(t); towerTribes.push(t); } catch (e) { console.error(e); } }, (k + 1) * (LITE ? 260 : 40)));
+      } catch (e) { console.error(e); } }, LITE ? 700 : 50); }   // 1.35b: after the first frame
     // stars
     { const g = new THREE.BufferGeometry(), n = 900, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const v = new THREE.Vector3().randomDirection().multiplyScalar(30 + Math.random() * 20); a.set([v.x, v.y, v.z], i * 3); }
       g.setAttribute('position', new THREE.BufferAttribute(a, 3)); scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.08 }))); }
@@ -154,8 +157,17 @@
   // middle out — the white mountain with the Mountain Ring City round its foot and the Sky Ring above, the island sea, Mid City's
   // walled ring on the shore, the forests, the jungle ring with the four mech temples, the red-rock badlands to the south-east,
   // and the eight Outer Ring cities (the tower tribes) near the rim.
-  const TW_SCALE = 0.15; let towerWorld = null;
-  function twTopTexture() {
+  const TW_SCALE = 0.15; let towerWorld = null; const towerTribes = [];
+  // Build 1.36: the six other tower tribes of 9180, one on each other land mass. Only three tribes remain in this period — the Mid City
+  // Tower World and two more; the other four were destroyed in the war. Names are placeholders (TOWER TRIBE II–VII) until Shore names them.
+  const TRIBES_9180 = [
+    { name: 'TOWER TRIBE II', u: 0.17, v: 0.30, spin: 0.8 }, { name: 'TOWER TRIBE III', u: 0.82, v: 0.27, spin: 2.1 },
+    { name: 'TOWER TRIBE IV', u: 0.72, v: 0.66, ruined: true, spin: 1.3 }, { name: 'TOWER TRIBE V', u: 0.30, v: 0.70, ruined: true, spin: 4.0 },
+    { name: 'TOWER TRIBE VI', u: 0.955, v: 0.55, ruined: true, spin: 2.9 }, { name: 'TOWER TRIBE VII', u: 0.05, v: 0.62, ruined: true, spin: 5.2 },
+  ];
+  const TW_TEX = {};
+  function twTex(ruined) { const k = ruined ? 'r' : 'n'; if (!(k in TW_TEX)) TW_TEX[k] = twTopTexture(ruined); return TW_TEX[k]; }
+  function twTopTexture(ruined) {
     const W = LITE ? 512 : 1024, c = document.createElement('canvas'); c.width = c.height = W; const x = c.getContext('2d'); if (!x || !x.createImageData) return null;
     const N = makeNoise(2320), img = x.createImageData(W, W), d = img.data, H = W / 2;
     for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
@@ -179,6 +191,12 @@
     x.fillStyle = 'rgba(40,40,46,.55)'; for (let q = 0; q < 900; q++) { const a = Math.random() * TAU, r = 0.508 + Math.random() * 0.028; x.fillRect(H + Math.cos(a) * r * H - 2, H + Math.sin(a) * r * H - 2, 4, 4); }   // city blocks
     let s = 77; const rr = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
     for (let q = 0; q < 14; q++) { const a = rr() * TAU, r = 0.3 + rr() * 0.17, w = 8 + rr() * 16; x.fillStyle = '#cfc09a'; x.beginPath(); x.ellipse(H + Math.cos(a) * r * H, H + Math.sin(a) * r * H, w + 2, w * 0.7 + 2, a, 0, TAU); x.fill(); x.fillStyle = '#4f8f44'; x.beginPath(); x.ellipse(H + Math.cos(a) * r * H, H + Math.sin(a) * r * H, w, w * 0.7, a, 0, TAU); x.fill(); }   // the islands
+    if (ruined) {   // Build 1.36: scorched by the war — ash, burn scars, cracks, a dried, muddy sea
+      x.globalCompositeOperation = 'multiply'; x.fillStyle = 'rgb(150,138,128)'; x.fillRect(0, 0, W, W); x.globalCompositeOperation = 'source-over';
+      for (let q = 0; q < 46; q++) { const a = rr() * TAU, r = rr() * 0.95, R2 = W * (0.03 + rr() * 0.09), cx = H + Math.cos(a) * r * H, cy = H + Math.sin(a) * r * H; const g = x.createRadialGradient(cx, cy, 0, cx, cy, R2); g.addColorStop(0, 'rgba(18,14,12,.85)'); g.addColorStop(0.6, 'rgba(60,44,34,.5)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, R2, 0, TAU); x.fill(); }
+      x.strokeStyle = 'rgba(12,8,6,.9)'; x.lineWidth = W / 300; for (let q = 0; q < 26; q++) { let px = H + (rr() - 0.5) * W * 0.9, py = H + (rr() - 0.5) * W * 0.9; x.beginPath(); x.moveTo(px, py); for (let k = 0; k < 9; k++) { px += (rr() - 0.5) * W * 0.08; py += (rr() - 0.5) * W * 0.08; x.lineTo(px, py); } x.stroke(); }
+      x.fillStyle = 'rgba(255,90,30,.5)'; for (let q = 0; q < 40; q++) { const a = rr() * TAU, r = rr() * 0.9; x.fillRect(H + Math.cos(a) * r * H, H + Math.sin(a) * r * H, W / 260, W / 260); }   // embers
+    }
     const t = new THREE.CanvasTexture(c); if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace; return t;
   }
   function stripeTex(base, lit, rows) {   // tower / building walls: dark panels with rows of lit windows
@@ -186,23 +204,26 @@
     x.fillStyle = base; x.fillRect(0, 0, 64, 256); for (let r = 0; r < rows; r++) for (let q = 0; q < 8; q++) if (Math.random() < 0.7) { x.fillStyle = lit; x.globalAlpha = 0.5 + Math.random() * 0.5; x.fillRect(q * 8 + 2, r * (256 / rows) + 3, 4, 256 / rows * 0.35); }
     x.globalAlpha = 1; const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
   }
-  function buildTowerWorld() {
-    const T = new THREE.Group(); T.name = 'tower-world-9180'; const labels = [], glows = [];
+  // opts: { name, ruined } — no opts = THE Tower World of the Mid City Realm; with a name = another tower tribe (Build 1.36)
+  function buildTowerWorld(opts) {
+    opts = opts || {}; const RU = !!opts.ruined, OTHER = !!opts.name, GAP = 1.1;   // the ruins lost a wedge of their land in the war
+    const inGap = (x, z) => RU && ((Math.atan2(x, z) + TAU) % TAU) > TAU - GAP;
+    const T = new THREE.Group(); T.name = OTHER ? 'tower-tribe-' + opts.name : 'tower-world-9180'; const labels = [], glows = [], lows = [], smokes = [];
     const std = (col, o) => new THREE.MeshStandardMaterial(Object.assign({ color: col, roughness: 0.85, metalness: 0.05 }, o || {}));
     const DY = 0.72, TH = 0.05;   // the disc's underside height above the ground, its thickness
     // THE TOWER: the shaft that holds the upper world up, with lit window bands and four buttresses
     const towerTex = stripeTex('#22232c', '#ffd890', 40); if (towerTex) towerTex.repeat.set(6, 1);
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.11, DY, 32), std(0xffffff, { map: towerTex, metalness: 0.5, roughness: 0.5, emissive: 0x302010, emissiveMap: towerTex, emissiveIntensity: 0.9 })); shaft.position.y = DY / 2; T.add(shaft);
-    for (let q = 0; q < 4; q++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.025, DY * 0.5, 0.09), std(0x3a3c48, { metalness: 0.4 })); const a = q * Math.PI / 2 + Math.PI / 4; b.position.set(Math.cos(a) * 0.12, DY * 0.25, Math.sin(a) * 0.12); b.rotation.y = -a; T.add(b); }
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.11, DY, 32), std(0xffffff, { map: towerTex, metalness: 0.5, roughness: 0.5, emissive: 0x302010, emissiveMap: towerTex, emissiveIntensity: 0.9 })); shaft.position.y = DY / 2; T.add(shaft); lows.push(shaft);
+    for (let q = 0; q < 4; q++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.025, DY * 0.5, 0.09), std(0x3a3c48, { metalness: 0.4 })); const a = q * Math.PI / 2 + Math.PI / 4; b.position.set(Math.cos(a) * 0.12, DY * 0.25, Math.sin(a) * 0.12); b.rotation.y = -a; T.add(b); lows.push(b); }
     // the hanging rock under the disc (layered strata) the tower runs up into
     { const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d'); let tex = null;
       if (x && x.fillRect) { for (let r = 0; r < 256; r += 8) { const v = 70 + Math.random() * 50; x.fillStyle = 'rgb(' + (v + 30 | 0) + ',' + (v + 10 | 0) + ',' + (v - 10 | 0) + ')'; x.fillRect(0, r, 64, 8); } tex = new THREE.CanvasTexture(c); tex.wrapS = THREE.RepeatWrapping; tex.repeat.set(10, 1); }
-      const g = new THREE.ConeGeometry(1, 0.42, 72, 6, true); const pa = g.attributes.position; for (let i = 0; i < pa.count; i++) { const y = pa.getY(i); if (y < 0.2) { const f = 1 + (Math.random() - 0.5) * 0.12; pa.setX(i, pa.getX(i) * f); pa.setZ(i, pa.getZ(i) * f); } } g.computeVertexNormals();
+      const g = RU ? new THREE.ConeGeometry(1, 0.42, 72, 6, true, Math.PI + GAP, TAU - GAP) : new THREE.ConeGeometry(1, 0.42, 72, 6, true); const pa = g.attributes.position; for (let i = 0; i < pa.count; i++) { const y = pa.getY(i); if (y < 0.2) { const f = 1 + (Math.random() - 0.5) * 0.12; pa.setX(i, pa.getX(i) * f); pa.setZ(i, pa.getZ(i) * f); } } g.computeVertexNormals();
       const under = new THREE.Mesh(g, std(0xffffff, { map: tex, side: THREE.DoubleSide, roughness: 1 })); under.rotation.x = Math.PI; under.position.y = DY - 0.21; T.add(under); }
     // the upper landmass
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.99, TH, 128), [std(0x6a5440, { roughness: 1 }), std(0xffffff, { map: twTopTexture() }), std(0x4a3a2c)]); disc.position.y = DY + TH / 2; T.add(disc);
+    const disc = new THREE.Mesh(RU ? new THREE.CylinderGeometry(1, 0.99, TH, 128, 1, false, 0, TAU - GAP) : new THREE.CylinderGeometry(1, 0.99, TH, 128), [std(0x6a5440, { roughness: 1 }), std(0xffffff, { map: twTex(RU) }), std(0x4a3a2c)]); disc.position.y = DY + TH / 2; T.add(disc);
     const TOP = DY + TH;
-    const sea = new THREE.Mesh(new THREE.RingGeometry(0.255, 0.505, 96), new THREE.MeshStandardMaterial({ color: 0x3a8ad0, roughness: 0.15, metalness: 0.2, transparent: true, opacity: 0.55 })); sea.rotation.x = -Math.PI / 2; sea.position.y = TOP + 0.002; T.add(sea);
+    const sea = new THREE.Mesh(RU ? new THREE.RingGeometry(0.255, 0.505, 96, 1, 3 * Math.PI / 2, TAU - GAP) : new THREE.RingGeometry(0.255, 0.505, 96), new THREE.MeshStandardMaterial({ color: RU ? 0x4a5a50 :0x3a8ad0, roughness: 0.15, metalness: 0.2, transparent: true, opacity: 0.55 })); sea.rotation.x = -Math.PI / 2; sea.position.y = TOP + 0.002; T.add(sea);
     // the central island: the white mountain, the Mountain Ring City round its foot, the Sky Ring above
     { const g = new THREE.ConeGeometry(0.15, 0.34, 40, 8); const pa = g.attributes.position, cols = []; for (let i = 0; i < pa.count; i++) { const y = pa.getY(i); if (y < 0.16) { const f = 1 + (Math.random() - 0.5) * 0.22; pa.setX(i, pa.getX(i) * f); pa.setZ(i, pa.getZ(i) * f); } const w = (y + 0.17) / 0.34; cols.push(0.55 + w * 0.43, 0.56 + w * 0.42, 0.6 + w * 0.39); }
       g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, std(0xffffff, { vertexColors: true, flatShading: true })); m.position.y = TOP + 0.17; T.add(m);
@@ -210,39 +231,51 @@
       const sky = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.006, 8, 96), new THREE.MeshBasicMaterial({ color: 0xc69bff })); sky.rotation.x = Math.PI / 2; sky.position.y = TOP + 0.16; T.add(sky); glows.push(sky); }
     // instanced buildings: the Mountain Ring City, Mid City, the Lower City, island villages
     const dummy = new THREE.Object3D();
-    function blocks(n, place, mat) { const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, n); for (let i = 0; i < n; i++) { place(i, dummy); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); } T.add(im); return im; }
+    function blocks(n, place, mat) { const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, n); for (let i = 0; i < n; i++) { place(i, dummy); if (RU && dummy.position.y > 0.1) { if (inGap(dummy.position.x, dummy.position.z)) dummy.scale.set(0, 0, 0); else { const h = dummy.scale.y, base = dummy.position.y - h / 2, k = 0.18 + Math.random() * 0.45; dummy.scale.y = h * k; dummy.position.y = base + h * k / 2; dummy.rotation.z = (Math.random() - 0.5) * 0.5; } } dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); } T.add(im); return im; }   // ruins: broken, leaning stubs
     const cityMat = std(0xffffff, { map: stripeTex('#b8b0a2', '#ffe6a8', 10), emissive: 0x201810, roughness: 0.7 });
     blocks(140, (i, o) => { const a = i / 140 * TAU, r = 0.18 + Math.random() * 0.03, h = 0.008 + Math.random() * 0.022; o.position.set(Math.cos(a) * r, TOP + 0.02 + h / 2, Math.sin(a) * r); o.scale.set(0.009, h, 0.009); o.rotation.set(0, -a, 0); }, cityMat);
     blocks(420, (i, o) => { const a = Math.random() * TAU, r = 0.509 + Math.random() * 0.026, h = 0.006 + Math.random() ** 2 * 0.035; o.position.set(Math.cos(a) * r, TOP + h / 2, Math.sin(a) * r); o.scale.set(0.007, h, 0.007); o.rotation.set(0, -a, 0); }, cityMat);
-    const lowMat = std(0xffffff, { map: stripeTex('#3a3640', '#ffb860', 12), emissive: 0x402410, emissiveIntensity: 1.2 });
-    blocks(360, (i, o) => { const a = Math.random() * TAU, r = 0.15 + Math.random() * 0.33, h = 0.006 + Math.random() * 0.028; o.position.set(Math.cos(a) * r, h / 2, Math.sin(a) * r); o.scale.set(0.012, h, 0.012); o.rotation.set(0, -a, 0); }, lowMat);
-    { const base = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.5, 64), std(0x4a4650, { side: THREE.DoubleSide })); base.rotation.x = -Math.PI / 2; base.position.y = 0.002; T.add(base);
-      const lg = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.48, 64), new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); lg.rotation.x = -Math.PI / 2; lg.position.y = 0.04; T.add(lg); }
+    const lowMat = std(0xffffff, { map: stripeTex('#3a3640', '#ffb860', 12), emissive: RU ? 0x000000 : 0x402410, emissiveIntensity: 1.2 });
+    lows.push(blocks(360, (i, o) => { const a = Math.random() * TAU, r = 0.15 + Math.random() * 0.33, h = 0.006 + Math.random() * 0.028; o.position.set(Math.cos(a) * r, h / 2, Math.sin(a) * r); o.scale.set(0.012, h, 0.012); o.rotation.set(0, -a, 0); }, lowMat));
+    { const base = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.5, 64), std(0x4a4650, { side: THREE.DoubleSide })); base.rotation.x = -Math.PI / 2; base.position.y = 0.002; T.add(base); lows.push(base);
+      const lg = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.48, 64), new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); lg.rotation.x = -Math.PI / 2; lg.position.y = 0.04; T.add(lg); lows.push(lg); if (RU) lg.visible = false; }
     // Mid City's wall, with gate towers
-    { const wall = new THREE.Mesh(new THREE.CylinderGeometry(0.542, 0.542, 0.022, 160, 1, true), std(0xd0c6ae, { side: THREE.DoubleSide })); wall.position.y = TOP + 0.011; T.add(wall);
-      for (let q = 0; q < 16; q++) { const a = q * TAU / 16, g = new THREE.Mesh(new THREE.BoxGeometry(0.014, q % 2 ? 0.03 : 0.045, 0.014), std(0xe0d6be)); g.position.set(Math.cos(a) * 0.542, TOP + (q % 2 ? 0.015 : 0.0225), Math.sin(a) * 0.542); T.add(g); } }
+    { const wall = new THREE.Mesh(RU ? new THREE.CylinderGeometry(0.542, 0.542, 0.022, 160, 1, true, 0, TAU - GAP) : new THREE.CylinderGeometry(0.542, 0.542, 0.022, 160, 1, true), std(0xd0c6ae, { side: THREE.DoubleSide })); wall.position.y = TOP + 0.011; T.add(wall);
+      for (let q = 0; q < 16; q++) { const a = q * TAU / 16, g = new THREE.Mesh(new THREE.BoxGeometry(0.014, q % 2 ? 0.03 : 0.045, 0.014), std(0xe0d6be)); g.position.set(Math.cos(a) * 0.542, TOP + (q % 2 ? 0.015 : 0.0225), Math.sin(a) * 0.542); if (RU && (inGap(g.position.x, g.position.z) || q % 3 === 0)) continue; T.add(g); } }
     // the island villages
     blocks(40, (i, o) => { const a = (i % 14) / 14 * TAU + 0.2, r = 0.33 + ((i * 37) % 13) / 13 * 0.14; o.position.set(Math.cos(a) * r, TOP + 0.006, Math.sin(a) * r); o.scale.set(0.008, 0.01, 0.008); }, cityMat);
     // forest tufts over the outer lands
-    { const im = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 2.4, 6), std(0x2f6a30, { flatShading: true }), 700); let n = 0;
+    { const im = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 2.4, 6), std(RU ? 0x3a3428 : 0x2f6a30, { flatShading: true }), 700); let n = 0;
       for (let i = 0; i < 2000 && n < 700; i++) { const a = Math.random() * TAU, r = 0.56 + Math.random() * 0.39; const da = Math.atan2(Math.sin(a - 0.75), Math.cos(a - 0.75)); if (Math.abs(da) < 0.45 && r > 0.6) continue; if (Math.abs(r - 0.767) < 0.04 && [0, Math.PI / 2, Math.PI, -Math.PI / 2].some(t => Math.abs(Math.atan2(Math.sin(a - t), Math.cos(a - t))) < 0.08)) continue;
-        const s2 = 0.006 + Math.random() * 0.006 + (r > 0.62 && r < 0.86 ? 0.004 : 0); dummy.position.set(Math.cos(a) * r, TOP + s2 * 1.2, Math.sin(a) * r); dummy.scale.set(s2, s2, s2); dummy.rotation.set(0, 0, 0); dummy.updateMatrix(); im.setMatrixAt(n++, dummy.matrix); }
+        if (inGap(Math.cos(a) * r, Math.sin(a) * r) || (RU && Math.random() < 0.5)) continue; const s2 = 0.006 + Math.random() * 0.006 + (r > 0.62 && r < 0.86 ? 0.004 : 0); dummy.position.set(Math.cos(a) * r, TOP + s2 * 1.2, Math.sin(a) * r); dummy.scale.set(s2, s2, s2); dummy.rotation.set(0, 0, 0); dummy.updateMatrix(); im.setMatrixAt(n++, dummy.matrix); }
       im.count = n; T.add(im); }
     // the red rocks (south-east)
-    for (let q = 0; q < 26; q++) { const a = 0.75 + (Math.random() - 0.5) * 0.7, r = 0.63 + Math.random() * 0.3, h = 0.01 + Math.random() * 0.03; const m = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.012, h, 5), std(0xa8502a, { flatShading: true })); m.position.set(Math.cos(a) * r, TOP + h / 2, Math.sin(a) * r); T.add(m); }
+    for (let q = 0; q < 26; q++) { const a = 0.75 + (Math.random() - 0.5) * 0.7, r = 0.63 + Math.random() * 0.3, h = 0.01 + Math.random() * 0.03; const m = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.012, h, 5), std(0xa8502a, { flatShading: true })); m.position.set(Math.cos(a) * r, TOP + h / 2, Math.sin(a) * r); if (!inGap(m.position.x, m.position.z)) T.add(m); }
     // the four mech temples in the jungle ring (from world.js: Frost Stag east, Iron Dragon, Verdant Wolf, Earth Bear)
     const TEMPLES_TW = [['TEMPLE OF THE FROST STAG', 0, 0xbfe8ff, '#9ad8ff'], ['TEMPLE OF THE IRON DRAGON', -Math.PI / 2, 0xff5a3a, '#ff8a6a'], ['TEMPLE OF THE VERDANT WOLF', Math.PI / 2, 0x5aff8a, '#7aff9a'], ['TEMPLE OF THE EARTH BEAR', Math.PI, 0xd0a060, '#e0b070']];
     for (const [nm, a, col, css] of TEMPLES_TW) { const g = new THREE.Group(); g.position.set(Math.cos(a) * 0.767, TOP, Math.sin(a) * 0.767);
       [0.05, 0.036, 0.022].forEach((w, k) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, 0.012, w), std(0x8a8678)); b.position.y = 0.006 + k * 0.012; g.add(b); });
       const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.009), new THREE.MeshBasicMaterial({ color: col })); core.position.y = 0.05; g.add(core); glows.push(core);
-      const lb = label([[nm, 22, css]], css, 420, 44, 0.34); lb.position.set(0, 0.1, 0); g.add(lb); labels.push(lb); T.add(g); }
+      if (!OTHER) { const lb = label([[nm, 22, css]], css, 420, 44, 0.34); lb.position.set(0, 0.1, 0); g.add(lb); labels.push(lb); } if (RU) core.visible = false; if (!inGap(g.position.x, g.position.z)) T.add(g); }
     // the eight Outer Ring cities near the rim: the tower tribes
     const tribeMat = std(0xffffff, { map: stripeTex('#2a2c36', '#9ad8ff', 30), emissive: 0x0a1420, metalness: 0.4, roughness: 0.5 });
     for (let c8 = 0; c8 < 8; c8++) { const a0 = c8 * TAU / 8 + TAU / 16;
       blocks(11, (i, o) => { const a = a0 + (Math.random() - 0.5) * 0.14, r = 0.9 + Math.random() * 0.05, h = i === 0 ? 0.16 : 0.04 + Math.random() * 0.09; o.position.set(Math.cos(a) * r, TOP + h / 2, Math.sin(a) * r); o.scale.set(i === 0 ? 0.016 : 0.01, h, i === 0 ? 0.016 : 0.01); o.rotation.set(0, Math.random() * 3, 0); }, tribeMat);
-      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.006, 8, 6), new THREE.MeshBasicMaterial({ color: 0x9ad8ff })); beacon.position.set(Math.cos(a0) * 0.925, TOP + 0.175, Math.sin(a0) * 0.925); T.add(beacon); glows.push(beacon); }
-    // labels
+      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.006, 8, 6), new THREE.MeshBasicMaterial({ color: 0x9ad8ff })); beacon.position.set(Math.cos(a0) * 0.925, TOP + 0.175, Math.sin(a0) * 0.925); if (!RU) { T.add(beacon); glows.push(beacon); } }
+    // Build 1.36: the ruins — the upper land sags and tilts on a broken tower, a wedge of it lies on the ground, smoke still rises
+    if (RU) {
+      const up = new THREE.Group(); [...T.children].forEach(ch => { if (!lows.includes(ch)) up.add(ch); }); T.add(up);
+      up.traverse(o => { if (o.material && !Array.isArray(o.material) && o.material.color && o.material.type !== 'MeshBasicMaterial') { o.material = o.material.clone(); o.material.color.multiplyScalar(0.62); if (o.material.emissive) o.material.emissive.setHex(0); } });
+      up.rotation.set(-0.12, 0, 0.17); up.position.y = -0.2;
+      for (const sky of glows.splice(0)) sky.visible = false;
+      shaft.scale.y = 0.72; shaft.position.y = DY * 0.36; shaft.material = shaft.material.clone(); shaft.material.emissive.setHex(0x120804);
+      const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.075, 0.3, 16), shaft.material); stump.rotation.set(0, 0.6, Math.PI / 2 - 0.15); stump.position.set(0.42, 0.04, 0.3); T.add(stump);
+      const chunk = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.99, TH, 24, 1, false, TAU - GAP, GAP), [std(0x4a3a2c), std(0xffffff, { map: twTex(true) }), std(0x3a2c22)]); chunk.rotation.set(0.5, 0, -0.35); chunk.position.set(-0.32, 0.12, 0.42); T.add(chunk);
+      const st = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); if (!x || !x.createRadialGradient) return null; const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(70,64,60,.75)'); g.addColorStop(1, 'rgba(40,36,34,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+      for (let q = 0; q < 7; q++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: st, transparent: true, depthWrite: false })); const a = Math.random() * TAU, r = 0.2 + Math.random() * 0.6; sp.userData = { x: Math.cos(a) * r, z: Math.sin(a) * r, ph: Math.random() }; T.add(sp); smokes.push(sp); }
+    }
     const L = (lines, col, w, h, sc, x, y, z) => { const l = label(lines, col, w, h, sc); l.position.set(x, y, z); T.add(l); labels.push(l); return l; };
+    if (OTHER) { L([[opts.name, 28, '#fff'], [RU ? 'ruins · destroyed in the war · 9180' : 'still standing · 9180', 20, RU ? '#ff8a6a' : '#9ad8ff']], RU ? '#a8502a' : '#9ad8ff', 460, 86, 0.8, 0, TOP + 0.6, 0); T.scale.setScalar(TW_SCALE * 0.75); T.userData = { labels, glows, smokes }; return T; }
     L([['THE TOWER WORLD', 30, '#fff'], ['the Mid City Realm · 9180', 20, '#c69bff']], '#c69bff', 460, 90, 0.62, 0, TOP + 0.55, 0);
     L([['MOUNTAIN RING CITY · the Sky Ring', 20, '#e8e0ff']], '#c69bff', 440, 40, 0.36, 0, TOP + 0.3, 0.12);
     L([['MID CITY', 22, '#fff']], '#d0c6ae', 180, 44, 0.2, 0, TOP + 0.08, 0.54);
@@ -251,7 +284,7 @@
     L([['OUTER RING CITIES · the tower tribes', 20, '#9ad8ff']], '#9ad8ff', 460, 40, 0.42, Math.cos(TAU / 16) * 0.92, TOP + 0.24, Math.sin(TAU / 16) * 0.92);
     L([['THE TOWER', 22, '#ffd890']], '#ffd890', 200, 44, 0.22, 0.2, DY * 0.3, 0.2);
     L([['THE LOWER CITY', 20, '#ffb860']], '#ffb860', 240, 40, 0.26, 0.3, 0.06, 0.3);
-    T.scale.setScalar(TW_SCALE); T.userData = { labels, glows };
+    T.scale.setScalar(TW_SCALE); T.userData = { labels, glows, smokes };
     return T;
   }
   // ---------- THE SOLAR SYSTEM + ZODIAC (Build 1.34) ----------
@@ -379,9 +412,9 @@
   // DRAFT ORDER (Claude's guess, to be corrected by Shore): edit REALMS_X below — dims are the dimension shells each realm holds.
   const REALMS_X = [
     { id: 'demonic', name: 'THE DEMONIC REALM', chakra: 'Root', hz: 396, col: '#ff3a3a', dims: null, under: true },
-    { id: 'physical', name: 'THE PHYSICAL REALM · Earth 9180 / 8080', chakra: 'Sacral', hz: 417, col: '#ff8a2a', dims: [1, 3] },
-    { id: 'magic', name: 'THE MAGIC REALM', chakra: 'Solar Plexus', hz: 528, col: '#ffd23a', dims: [4, 5] },
-    { id: 'spiritual', name: 'THE SPIRITUAL REALM', chakra: 'Heart', hz: 639, col: '#4aff7a', dims: [6, 7] },
+    { id: 'human', name: 'THE HUMAN REALM · Earth 9180 / 8080', law: 'the realm of matter', chakra: 'Sacral', hz: 417, col: '#ff8a2a', dims: [1, 3] },
+    { id: 'magic', name: 'THE MAGIC REALM', law: 'the realm of light', chakra: 'Solar Plexus', hz: 528, col: '#ffd23a', dims: [4, 5] },
+    { id: 'spiritual', name: 'THE SPIRITUAL REALM', law: 'the realm of twilight', chakra: 'Heart', hz: 639, col: '#4aff7a', dims: [6, 7] },
     { id: 'celestial', name: 'THE CELESTIAL REALM', chakra: 'Throat', hz: 741, col: '#3ab0ff', dims: [8, 9] },
     { id: 'chrono', name: 'THE CHRONO REALM', chakra: 'Third Eye', hz: 852, col: '#7a6aff', dims: [10, 11] },
     { id: 'oasis', name: 'THE OASIS REALM', chakra: 'Crown', hz: 963, col: '#d89bff', dims: [12, 12] },
@@ -436,8 +469,15 @@
     // 6) the realms: a marker on the up chain where each realm's shells cross it (Demonic under the planes, on the down chain)
     REALMS_X.forEach((R, i) => { const y = R.under ? -DIM_R(7) : R.dims[0] === 1 ? 0 : DIM_R(R.dims[0]);
       const glowRing = ring(R.under ? 1.1 : 0.85, R.col, 0.9); glowRing.position.set(0, y, 0); P.add(glowRing); anim.push({ realm: glowRing, i });
-      const lines = [[R.name, 24, R.col], [R.chakra + ' chakra · ' + R.hz + ' Hz' + (R.dims ? ' · D' + R.dims[0] + (R.dims[1] !== R.dims[0] ? '–' + R.dims[1] : '') : ' · under the planes'), 18, '#e8e8f8']];
-      const lb = label(lines, R.col, 560, 78, 7.4); lb.position.set(i % 2 ? -5.6 : 5.6, y + (R.dims && R.dims[0] === 1 ? -3.2 : 0.4), 0.2); P.add(lb); labels.push(lb); });
+      const lines = [[R.name, 24, R.col]].concat(R.law ? [[R.law, 20, '#ffffff']] : []).concat([[R.chakra + ' chakra · ' + R.hz + ' Hz' + (R.dims ? ' · D' + R.dims[0] + (R.dims[1] !== R.dims[0] ? '–' + R.dims[1] : '') : ' · under the planes'), 18, '#e8e8f8']]);
+      const lb = label(lines, R.col, 560, R.law ? 104 : 78, 7.4 * (R.law ? 1 : 1)); lb.position.set(i % 2 ? -5.6 : 5.6, y + (R.dims && R.dims[0] === 1 ? -3.2 : 0.4), 0.2); P.add(lb); labels.push(lb); });
+    // the compass (Build 1.36): which way is which in the planes — turns with the view
+    { const C = new THREE.Group(); C.position.set(-12.5, -10.5, 3);
+      const D = [[[0, 1, 0], '#d89bff', '↑ ASCEND', 'up the wave · toward Oasis'], [[0, -1, 0], '#ff3a3a', '↓ DESCEND', 'down the chain · toward the Demonic'],
+        [[1, 0, 0], '#ffd23a', '→ ACROSS', 'the grid · D1 → D12'], [[-1, 0, 0], '#ffd23a', '← ACROSS', 'the grid · D1 → D12'], [[0, 0, 1], '#ff4a8a', '⊙ DEPTH', 'the current · in and out']];
+      for (const [v, col, nm, sub] of D) { const dir = new THREE.Vector3(...v); C.add(new THREE.ArrowHelper(dir, new THREE.Vector3(), 3.2, new THREE.Color(col).getHex(), 0.8, 0.45)); const l = label([[nm, 26, col], [sub, 16, '#e8e8f8']], col, 330, 66, 3.3); l.position.copy(dir).multiplyScalar(4.4); C.add(l); labels.push(l); }
+      C.add(ring(1.2, '#ffffff', 0.5)); { const r2 = ring(1.2, '#ffffff', 0.3); r2.rotation.x = Math.PI / 2; C.add(r2); }
+      const cl = label([['THE COMPASS', 22, '#fff']], '#c69bff', 230, 44, 2.3); cl.position.set(0, -1.6, 0); C.add(cl); labels.push(cl); P.add(C); }
     { const t1 = label([['THE CELESTIAL PLANES', 34, '#fff'], ['dimensions 1–12 · the realms on the chakra frequencies', 18, '#c8c0ff']], '#c69bff', 640, 96, 11); t1.position.set(9, 14.6, 0); P.add(t1); labels.push(t1);
       const t2 = label([['OASIS', 30, '#d89bff']], '#d89bff', 200, 52, 3.4); t2.position.set(-8.6, 9.4, 0); P.add(t2); labels.push(t2); }
     P.userData = { labels, anim,
@@ -624,7 +664,7 @@
     if (pivot9) { pivot9.rotation.y = spin.y; pivot9.visible = tilt.visible && mode === 'screen'; if (pivot9.visible && !sys9 && (t > sys9At || spin.dist > 4.2 || (target && target.dist > 4.2))) { sys9 = buildSolar({ dead: true, sun: true }); sys9.position.set(-7, 0, 0); pivot9.add(sys9); } if (pivot9.visible && sys9) sys9.userData.update(t, (CLOCK.day - 1) + CLOCK.hours / 24, spin.dist); }
     globe.rotation.y = spin.y; clouds.rotation.y = spin.y + t * 0.00002; tilt.rotation.x = spin.x; cam.position.set(spin.cx || 0, spin.cy || 0, spin.dist); cam.lookAt(spin.cx || 0, spin.ly || 0, spin.lz || 0);
     ringMark.scale.setScalar(1 + Math.sin(t * 0.006) * 0.25);
-    if (towerWorld) { const near = spin.dist < 2.05 && tilt.visible; towerWorld.userData.labels.forEach(l => { l.visible = near; }); towerWorld.userData.glows.forEach((g, k) => { g.material.color.offsetHSL(0, 0, 0); g.scale.setScalar(1 + Math.sin(t * 0.004 + k) * 0.2); }); }
+    for (const tw of towerTribes) { const near = spin.dist < (tw === towerWorld ? 2.05 : 2.4) && tilt.visible; tw.userData.labels.forEach(l => { l.visible = near; }); tw.userData.glows.forEach((g, k) => { g.scale.setScalar(1 + Math.sin(t * 0.004 + k) * 0.2); }); tw.userData.smokes.forEach(sp => { const f = (t * 0.00012 + sp.userData.ph) % 1; sp.position.set(sp.userData.x, 0.75 + f * 0.9, sp.userData.z); sp.scale.setScalar(0.15 + f * 0.45); sp.material.opacity = 0.8 * (1 - f); }); }
     if (seven && seven.visible) { CLOCK.tick(dt); const U = seven.userData, dec = CLOCK.declination();
       U.planet.rotation.y = (CLOCK.hours / 24) * TAU + Math.PI / 2;   // the planet turns once per game day (24 real minutes)
       U.sunG.position.set(-Math.cos(dec) * U.SUN_DIST, Math.sin(dec) * U.SUN_DIST, 0); U.sunLight.position.copy(U.sunG.position);
@@ -733,9 +773,12 @@
   function addHour() { CLOCK.hours += 1; if (CLOCK.hours >= 24) { CLOCK.hours -= 24; CLOCK.day++; } }
   let focus = 'earth';
   function focusSolar(which) {   // swing the view: the Earth, the Sun beside it, or the whole solar system from above
-    focus = which; spin.vy = 0; const is8080 = view === 'seven';
+    const prevFocus = focus; focus = which; spin.vy = 0; const is8080 = view === 'seven';
     if (which === 'sun') target = { y: Math.PI, x: 0.1, dist: 12.5, cx: 3.6, rate: 1.6 };   // the Sun to the right, the Earth still in frame
-    else if (which === 'tower') target = { y: FACE_Y, x: FACE_X - 0.6, dist: 1.55, cy: 0.35, ly: 0.6, lz: 0.88, cx: 0, rate: 1.6 };   // Build 1.35: the Tower World, seen from the side
+    else if (which === 'tower') {   // Build 1.35: the Tower World, seen from the side · 1.36: pressing it again visits the other tribes in turn
+      const all = [{ u: REALM.u, v: REALM.v, name: 'THE TOWER WORLD · the Mid City Realm' }].concat(TRIBES_9180); const k = focusSolar.tw = (focusSolar.tw == null || prevFocus !== 'tower' ? 0 : (focusSolar.tw + 1) % all.length), TR = all[k];
+      target = { y: Math.PI / 2 - TR.u * TAU, x: (0.5 - TR.v) * Math.PI - 0.6, dist: 1.55, cy: 0.35, ly: 0.6, lz: 0.88, cx: 0, rate: 1.6 };
+      if (ui) ui.querySelector('.here').textContent = (k ? TR.name + (TR.ruined ? ' · ruins, destroyed in the war' : ' · still standing') : TR.name) + ' · 9180   (' + (k + 1) + ' / ' + all.length + ')'; }
     else if (which === 'system') target = { y: Math.PI + 0.3, x: is8080 ? 1.25 : 0.75, dist: 80, cx: 7, rate: 1.4 };
     else target = is8080 ? { y: 0.6, x: 0.3, dist: 4.4, cx: 0, rate: 1.6 } : { y: FACE_Y, x: FACE_X, dist: 2.6, cx: 0, rate: 1.6 };
   }
