@@ -25,6 +25,7 @@ html,body{margin:0;height:100%;background:#03050b;color:#fff;font-family:system-
   <button class="v" data-v="globe" type="button">9180 EARTH</button>
   <button class="v" data-v="realm" type="button">9180 REALM</button>
   <button class="v" data-v="seven" type="button">8080 KINGDOMS</button>
+  <button class="v" data-v="planes" type="button">CELESTIAL PLANES</button>
   <button data-f="earth" type="button">EARTH</button>
   <button data-f="sun" type="button">SUN</button>
   <button data-f="system" type="button">SOLAR SYSTEM</button>
@@ -50,7 +51,7 @@ html,body{margin:0;height:100%;background:#03050b;color:#fff;font-family:system-
   const mark = () => dock.querySelectorAll('.v').forEach(b => b.classList.toggle('on', b.dataset.v === view));
   const solar = on => dock.querySelectorAll('[data-f],[data-z]').forEach(b => { b.style.display = on ? '' : 'none'; });
   const legend = () => document.querySelector('#r8mapui .legend');
-  function go(v) { view = v; M.setView(v); mark(); solar(v !== 'realm'); info.style.display = v === 'seven' ? 'block' : 'none'; document.getElementById('twbtn').style.display = v === 'globe' ? '' : 'none'; const L = legend(); if (L && v === 'seven' && innerWidth < 900) L.classList.add('closed'); }
+  function go(v) { view = v; M.setView(v); mark(); solar(v !== 'realm' && v !== 'planes'); dock.querySelectorAll('[data-z]').forEach(b => { b.style.display = v === 'realm' ? 'none' : ''; }); info.style.display = v === 'seven' ? 'block' : 'none'; document.getElementById('twbtn').style.display = v === 'globe' ? '' : 'none'; const L = legend(); if (L && v === 'seven' && innerWidth < 900) L.classList.add('closed'); }
   dock.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.v) { if (b.dataset.v === 'seven' && !window.__sevenBuilt) { window.__sevenBuilt = 1; const L = document.createElement('div'); L.id = 'loading'; L.textContent = 'BUILDING THE SEVEN KINGDOMS…'; document.body.appendChild(L); setTimeout(() => { go('seven'); L.remove(); }, 50); } else go(b.dataset.v); } else if (b.dataset.f === 'hour') M.addHour(); else if (b.dataset.f) M.focus(b.dataset.f); else if (b.dataset.z) M.zoomBy(b.dataset.z === 'in' ? 0.8 : 1.25); });
   info.addEventListener('click', () => { const L = legend(); if (L) L.classList.toggle('closed'); });

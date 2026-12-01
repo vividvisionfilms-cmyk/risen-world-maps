@@ -369,6 +369,88 @@
       } };
     return G;
   }
+
+  // ---------- THE CELESTIAL PLANES (Build 1.36) ----------
+  // From Shore's drawing (2026-12-01): a core with rings and a branching figure of small circles; nested diamond curves going out
+  // (the dimensions, Oasis outermost); a chain of circles going up and down and another going left to right; a curved grid behind;
+  // four vortexes in the corners. The realms sit on the frequencies of the chakras (colour + solfeggio Hz). The same three patterns as
+  // the 8080 trinity are used — WAVE = the circle chains, GRID = the curved grids, CURRENT = the diamond (square) shells — but each realm's
+  // shells turn a different way, so the planes go every which way when the view is turned.
+  // DRAFT ORDER (Claude's guess, to be corrected by Shore): edit REALMS_X below — dims are the dimension shells each realm holds.
+  const REALMS_X = [
+    { id: 'demonic', name: 'THE DEMONIC REALM', chakra: 'Root', hz: 396, col: '#ff3a3a', dims: null, under: true },
+    { id: 'physical', name: 'THE PHYSICAL REALM · Earth 9180 / 8080', chakra: 'Sacral', hz: 417, col: '#ff8a2a', dims: [1, 3] },
+    { id: 'magic', name: 'THE MAGIC REALM', chakra: 'Solar Plexus', hz: 528, col: '#ffd23a', dims: [4, 5] },
+    { id: 'spiritual', name: 'THE SPIRITUAL REALM', chakra: 'Heart', hz: 639, col: '#4aff7a', dims: [6, 7] },
+    { id: 'celestial', name: 'THE CELESTIAL REALM', chakra: 'Throat', hz: 741, col: '#3ab0ff', dims: [8, 9] },
+    { id: 'chrono', name: 'THE CHRONO REALM', chakra: 'Third Eye', hz: 852, col: '#7a6aff', dims: [10, 11] },
+    { id: 'oasis', name: 'THE OASIS REALM', chakra: 'Crown', hz: 963, col: '#d89bff', dims: [12, 12] },
+  ];
+  const DIM_R = d => 1.6 + d * 1.0;                 // radius of dimension shell d (1–12) on the axes
+  const DIM_P = d => 1.7 - (d - 1) * 0.09;          // curve shape: round near the core, sharp concave diamonds outside
+  const realmOfDim = d => REALMS_X.find(R => R.dims && d >= R.dims[0] && d <= R.dims[1]);
+  let planes = null;
+  function buildPlanes() {
+    const P = new THREE.Group(); P.name = 'celestial-planes'; const labels = [], anim = [];
+    const lineMat = (col, op) => new THREE.LineBasicMaterial({ color: new THREE.Color(col), transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending });
+    const ringPts = (r, n) => { const a = []; for (let i = 0; i <= (n || 64); i++) { const t = i / (n || 64) * TAU; a.push(new THREE.Vector3(Math.cos(t) * r, Math.sin(t) * r, 0)); } return a; };
+    const ring = (r, col, op, dashed) => { const g = new THREE.BufferGeometry().setFromPoints(ringPts(r, 48)); const m = dashed ? new THREE.LineDashedMaterial({ color: new THREE.Color(col), dashSize: r * 0.5, gapSize: r * 0.28, transparent: true, opacity: op, depthWrite: false }) : lineMat(col, op); const l = new THREE.Line(g, m); if (dashed) l.computeLineDistances(); return l; };
+    // 1) the dimension shells: concave diamonds (the CURRENT, bent), one per dimension; each realm's shells turned a different way
+    for (let d = 1; d <= 12; d++) { const R = realmOfDim(d), r = DIM_R(d), p = DIM_P(d), pts = [];
+      for (let i = 0; i <= 200; i++) { const t = i / 200 * TAU, c = Math.cos(t), sn = Math.sin(t); pts.push(new THREE.Vector3(Math.sign(c) * r * Math.abs(c) ** (2 / p), Math.sign(sn) * r * Math.abs(sn) ** (2 / p), 0)); }
+      const g = new THREE.BufferGeometry().setFromPoints(pts), ri = REALMS_X.indexOf(R);
+      const front = new THREE.Line(g, lineMat(R.col, 0.85)); P.add(front);                                      // facing you, as drawn
+      const turned = new THREE.Group(); [1, 2].forEach(k => { const l = new THREE.Line(g, lineMat(R.col, 0.3)); l.rotation.y = k * Math.PI / 3 + ri * 0.35; l.rotation.x = (ri % 2 ? 1 : -1) * k * 0.18; turned.add(l); }); { const l = new THREE.Line(g, lineMat(R.col, 0.26)); l.rotation.x = Math.PI / 2 + (ri - 3) * 0.12; l.rotation.z = ri * 0.3; turned.add(l); } P.add(turned);   // up, then left to right, then lying flat   // the same shell, every which way
+      anim.push({ shell: front, turned, d, p });
+      const nl = label([['D' + d, 26, R.col]], R.col, 96, 46, 1.5); nl.position.set(r + 0.5, -0.75, 0); P.add(nl); labels.push(nl);
+      const nl2 = label([['D' + d, 26, R.col]], R.col, 96, 46, 1.5); nl2.position.set(-r - 0.5, -0.75, 0); P.add(nl2); labels.push(nl2); }
+    // 2) the chains of circles (the WAVE): up / down and left / right, bigger toward the middle distance, small at the ends; a faint third chain toward you
+    const chain = (dir, n, col, under) => { const G = new THREE.Group(); for (let k = 0; k < n; k++) { const t = k / (n - 1), d = 2.4 + k * 1.05, r = 0.28 + Math.sin(Math.min(1, t * 1.6) * Math.PI) * 0.42 + (1 - t) * 0.08;
+        const c = ring(r, typeof col === 'function' ? col(k) : col, t > 0.75 ? 0.35 : 0.8, k < n * 0.72); c.position.copy(dir).multiplyScalar(d); if (dir.z) c.rotation.y = Math.PI / 2; G.add(c); anim.push({ bead: c, k, n }); } P.add(G); return G; };
+    const dimCol = k => (realmOfDim(Math.min(12, k + 1)) || REALMS_X[1]).col;
+    chain(new THREE.Vector3(0, 1, 0), 14, dimCol); chain(new THREE.Vector3(0, -1, 0), 14, () => REALMS_X[0].col, true);
+    chain(new THREE.Vector3(1, 0, 0), 14, dimCol); chain(new THREE.Vector3(-1, 0, 0), 14, dimCol);
+    const zc = chain(new THREE.Vector3(0, 0, 1), 10, '#9ad8ff'); zc.children.forEach(c => { c.material.opacity *= 0.4; });
+    const zc2 = chain(new THREE.Vector3(0, 0, -1), 10, '#9ad8ff'); zc2.children.forEach(c => { c.material.opacity *= 0.4; });
+    // 3) the core: rings with tick marks, the Earth, and the branching figure of small circles (the chakras)
+    { const core = new THREE.Group(); P.add(core);
+      [1.2, 1.75, 2.35].forEach((r, k) => core.add(ring(r, '#ffb070', 0.75 - k * 0.15)));
+      const tk = []; for (let i = 0; i < 72; i++) { const a = i / 72 * TAU; tk.push(new THREE.Vector3(Math.cos(a) * 1.8, Math.sin(a) * 1.8, 0), new THREE.Vector3(Math.cos(a) * 2.15, Math.sin(a) * 2.15, 0)); }
+      core.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(tk), lineMat('#ffb070', 0.45)));
+      const earth = new THREE.Mesh(new THREE.SphereGeometry(0.55, 32, 20), new THREE.MeshBasicMaterial({ color: 0x2a6ad0 })); core.add(earth);
+      const land = new THREE.Mesh(new THREE.SphereGeometry(0.56, 32, 20, 0.4, 2.2, 0.6, 1.4), new THREE.MeshBasicMaterial({ color: 0x3f9a44 })); core.add(land); anim.push({ earth: [earth, land] });
+      const CH = ['#ff3a3a', '#ff8a2a', '#ffd23a', '#4aff7a', '#3ab0ff', '#7a6aff', '#d89bff'];
+      const arm = (pts, cols) => { const g = new THREE.Group(); for (let i = 0; i < pts.length; i++) { const [x, y] = pts[i], c = ring(0.13, cols[i % cols.length], 0.95); c.position.set(x, y, 0.05); g.add(c); if (i) { const [a, b] = pts[i - 1]; g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(a, b, 0.05), new THREE.Vector3(x, y, 0.05)]), lineMat('#ffffff', 0.4))); } } core.add(g); };
+      const up = []; for (let i = 0; i < 7; i++) up.push([0.08 * Math.sin(i), -1.7 + i * 0.52]); arm(up, CH);                          // the seven chakras, root to crown
+      arm([[0.15, 0.9], [0.55, 0.55], [0.9, 0.2], [1.25, -0.05], [1.55, 0.1]], CH.slice(2)); arm([[-0.15, 0.9], [-0.55, 0.55], [-0.9, 0.2], [-1.25, -0.05], [-1.55, 0.1]], CH.slice(2));
+      arm([[0.12, -0.2], [0.45, -0.55], [0.6, -0.95], [0.75, -1.35]], CH); arm([[-0.12, -0.2], [-0.45, -0.55], [-0.6, -0.95], [-0.75, -1.35]], CH);
+      anim.push({ core }); }
+    // 4) the curved grid behind and under (the GRID), bending toward the middle like the paper
+    const warpGrid = (place) => { const G = new THREE.Group(), L = 22, n = 22, pts = [];
+      for (let i = 0; i <= n; i++) for (const ax of [0, 1]) { const line = []; for (let j = 0; j <= 40; j++) { const u = -L + 2 * L * i / n, v = -L + 2 * L * j / 40, x = ax ? u : v, y = ax ? v : u, rr = Math.hypot(x, y), sag = -6 * Math.exp(-rr * rr / 160); line.push(place(x, y, sag)); } G.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(line), lineMat('#8a90b8', 0.14))); }
+      P.add(G); return G; };
+    warpGrid((x, y, s) => new THREE.Vector3(x, y, -10 - s)); warpGrid((x, y, s) => new THREE.Vector3(x, -17 + s * 0.5, y));
+    // 5) the four corner vortexes
+    for (const [sx, sy] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) { const v = new THREE.Group(); for (let arm2 = 0; arm2 < 3; arm2++) { const pts = []; for (let i = 0; i <= 80; i++) { const t = i / 80, a = arm2 * TAU / 3 + t * 9, r = 0.2 + t * 3.6; pts.push(new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, -t * 2)); } v.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat('#c8c0ff', 0.4))); }
+      v.position.set(sx * 15.5, sy * 15.5, -4); P.add(v); anim.push({ vortex: v, dir: sx * sy }); }
+    // 6) the realms: a marker on the up chain where each realm's shells cross it (Demonic under the planes, on the down chain)
+    REALMS_X.forEach((R, i) => { const y = R.under ? -DIM_R(7) : R.dims[0] === 1 ? 0 : DIM_R(R.dims[0]);
+      const glowRing = ring(R.under ? 1.1 : 0.85, R.col, 0.9); glowRing.position.set(0, y, 0); P.add(glowRing); anim.push({ realm: glowRing, i });
+      const lines = [[R.name, 24, R.col], [R.chakra + ' chakra · ' + R.hz + ' Hz' + (R.dims ? ' · D' + R.dims[0] + (R.dims[1] !== R.dims[0] ? '–' + R.dims[1] : '') : ' · under the planes'), 18, '#e8e8f8']];
+      const lb = label(lines, R.col, 560, 78, 7.4); lb.position.set(i % 2 ? -5.6 : 5.6, y + (R.dims && R.dims[0] === 1 ? -3.2 : 0.4), 0.2); P.add(lb); labels.push(lb); });
+    { const t1 = label([['THE CELESTIAL PLANES', 34, '#fff'], ['dimensions 1–12 · the realms on the chakra frequencies', 18, '#c8c0ff']], '#c69bff', 640, 96, 11); t1.position.set(9, 14.6, 0); P.add(t1); labels.push(t1);
+      const t2 = label([['OASIS', 30, '#d89bff']], '#d89bff', 200, 52, 3.4); t2.position.set(-8.6, 9.4, 0); P.add(t2); labels.push(t2); }
+    P.userData = { labels, anim,
+      update(t) { for (const A of anim) {
+        if (A.shell) { const s = 1 + Math.sin(t * 0.0012 - A.d * 0.55) * 0.012; A.shell.scale.setScalar(s); A.shell.material.opacity = 0.55 + 0.35 * (0.5 + 0.5 * Math.sin(t * 0.002 - A.d * 0.6)); A.turned.rotation.y = t * 0.00004 * (A.d % 2 ? 1 : -1); }
+        else if (A.bead) { const w = 0.5 + 0.5 * Math.sin(t * 0.004 - A.k * 0.7); A.bead.scale.setScalar(0.85 + w * 0.3); }
+        else if (A.vortex) A.vortex.rotation.z = t * 0.0006 * A.dir;
+        else if (A.realm) A.realm.scale.setScalar(1 + Math.sin(t * 0.003 + A.i) * 0.12);
+        else if (A.earth) A.earth.forEach(m => { m.rotation.y = t * 0.0004; });
+      } } };
+    return P;
+  }
+  function ensurePlanes() { if (!planes && scene) { planes = buildPlanes(); planes.visible = false; scene.add(planes); } return planes; }
   // ---------- THE SEVEN KINGDOMS (saved for a later, bigger part of the story) ----------
   // From the story (Chapter 04 note): seven Superior Eco cores were made for seven societies to create a new Earth; each colony was
   // raised into the sky with a core and a titanium chrysalis aloi being at its centre, and the gravity currents keep the Earth from
@@ -550,6 +632,7 @@
       U.sunBall.rotation.y = t * 0.00005; U.corona.forEach((c, k) => { c.material.rotation = t * (k === 2 ? 0.00004 : 0); if (k === 0) c.material.opacity = 0.92 + Math.sin(t * 0.003) * 0.08; });
       if (mode === 'screen' && view === 'seven' && ui && (!loop.lastLabel || t - loop.lastLabel > 500)) { loop.lastLabel = t; ui.querySelector('.here').textContent = 'THE SEVEN KINGDOMS · ' + CLOCK.label(); }
       seven.rotation.y = spin.y; seven.rotation.x = spin.x * 0.6; for (const is of seven.userData.isles) { const b = Math.sin(t * 0.0012 + is.userData.phase) * 0.012; is.position.copy(is.userData.base).addScaledVector(is.userData.dir, b); is.userData.core.rotation.y = t * 0.002; is.userData.halo.scale.setScalar(1 + Math.sin(t * 0.004 + is.userData.phase) * 0.2); is.userData.rings.forEach((rg, k) => { rg.rotation.z = t * (k ? -0.0004 : 0.0006) + is.userData.phase; }); } for (const f of seven.userData.ticks) f(t); }
+    if (planes && planes.visible) { planes.rotation.y = spin.y; planes.rotation.x = spin.x * 0.6; planes.userData.update(t); if (mode === 'screen' && view === 'planes' && ui && (!loop.lastP || t - loop.lastP > 500)) { loop.lastP = t; } }
     if (amb) { const sv = !!(seven && seven.visible); amb.intensity = sv ? 0.04 : 0.6; keyL.intensity = sv ? 0 : 2.4; }
     ren.render(scene, cam);
   }
@@ -597,7 +680,7 @@
   const opening = {
     active: false,
     start() {
-      if (!show3d(true)) return; opening.active = true; mode = 'open'; tilt.visible = glow.visible = true; if (seven) seven.visible = false;
+      if (!show3d(true)) return; opening.active = true; mode = 'open'; tilt.visible = glow.visible = true; if (seven) seven.visible = false; if (planes) planes.visible = false;
       const nar = document.getElementById('narrator'); if (nar) nar.style.background = 'rgba(0,0,0,.18)';
       canvas.style.opacity = '0'; canvas.style.transition = 'opacity 1.6s ease'; setTimeout(() => { canvas.style.opacity = '1'; }, 30);
       spin = { y: FACE_Y - 2.6, x: 0.1, vy: 0.05, dist: 6 }; target = { y: FACE_Y - 1.4, x: 0.15, dist: 3.6, rate: 0.6 };
@@ -627,7 +710,7 @@
   let ui = null, view = 'globe', unpause = null, drag = null;
   function buildUI() {
     if (ui) return ui; realmLayer(); ui = document.createElement('div'); ui.id = 'r8mapui';
-    ui.innerHTML = '<div class="bar"><button data-v="globe">9180 · EARTH</button><button data-v="realm">9180 · REALM MAP</button><button data-v="seven">8080 · THE SEVEN KINGDOMS</button></div><div class="here"></div><div class="legend" hidden></div><div class="foot">Q / E or L1 / R1 switch view · drag or arrows turn the globe · Tab, Esc or ○ close</div>';
+    ui.innerHTML = '<div class="bar"><button data-v="globe">9180 · EARTH</button><button data-v="realm">9180 · REALM MAP</button><button data-v="seven">8080 · THE SEVEN KINGDOMS</button><button data-v="planes">THE CELESTIAL PLANES</button></div><div class="here"></div><div class="legend" hidden></div><div class="foot">Q / E or L1 / R1 switch view · drag or arrows turn the globe · Tab, Esc or ○ close</div>';
     ui.querySelectorAll('button').forEach(b => b.addEventListener('click', () => setView(b.dataset.v)));
     ui.querySelector('.legend').innerHTML = SEVEN.map(K => '<div><b style="color:#' + K.glow.toString(16).padStart(6, '0') + '">#' + K.n + ' ' + K.name + '</b>' + K.core + ' (' + K.power + ') · Titan: ' + K.titan + '</div>').join('') + '<div style="opacity:.75">Under them: the cracked Earth (Ground Zero), six connected land masses, gravity vortexes between the kingdoms and on the land.</div>'
       + '<div style="margin-top:8px;border-top:1px solid rgba(255,255,255,.15);padding-top:8px"><b style="color:#ffc23a">THE SUN · solar clock</b>1 real second = 1 game minute (a day = 24 real minutes). A year = ' + SOLAR.YEAR_DAYS + ' game days, so the solstices come every ' + (SOLAR.YEAR_DAYS / 2) + ' days.<br>'
@@ -642,7 +725,7 @@
     window.addEventListener('pointerup', e => { const moved = drag && drag.moved; drag = null;
       if (!window.RISEN_MAPS_EDIT || !window.RISEN_MAPS_EDITOR || moved || mode !== 'screen' || view === 'realm' || e.target !== canvas) return;
       const rc = new THREE.Raycaster(), v = new THREE.Vector2(e.clientX / window.innerWidth * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1); rc.setFromCamera(v, cam);
-      const tgt = view === 'seven' ? seven.userData.earth : globe, hit = rc.intersectObject(tgt, false)[0]; if (!hit) return;
+      if (view === 'planes') return; const tgt = view === 'seven' ? seven.userData.earth : globe, hit = rc.intersectObject(tgt, false)[0]; if (!hit) return;
       const loc = tgt.worldToLocal(hit.point.clone()).normalize(), lat = Math.asin(loc.y), lon = Math.atan2(loc.z, -loc.x);
       window.RISEN_MAPS_EDITOR.drop({ era: view === 'seven' ? '8080' : '9180', lat: +lat.toFixed(4), lon: +((lon + TAU) % TAU).toFixed(4) }); });
     return ui;
@@ -661,13 +744,14 @@
     view = v; buildUI().querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
     const R = realmLayer(), p = pinAt(HOST().place());
     ui.querySelector('.here').textContent = p ? (p.lvl ? p.lvl + ' · ' : '') + p.name : 'THE MID CITY REALM · year 9180'; drawRealmPins();
-    spin.cx = 0; spin.cy = spin.ly = spin.lz = 0; focus = 'earth'; const isSeven = v === 'seven'; if (isSeven) ensureSeven(); { const sbx = ui.querySelector('.solarbar'); if (sbx) sbx.style.display = v === 'realm' ? 'none' : 'flex'; const tb = ui.querySelector('.solarbar .twb'); if (tb) tb.style.display = v === 'globe' ? '' : 'none'; } ui.querySelector('.legend').hidden = true; if (setup()) { tilt.visible = glow.visible = !isSeven; if (seven) seven.visible = isSeven; }
+    spin.cx = 0; spin.cy = spin.ly = spin.lz = 0; focus = 'earth'; const isSeven = v === 'seven', isPlanes = v === 'planes'; if (isSeven) ensureSeven(); if (isPlanes) ensurePlanes(); { const sbx = ui.querySelector('.solarbar'); if (sbx) sbx.style.display = v === 'realm' || isPlanes ? 'none' : 'flex'; const tb = ui.querySelector('.solarbar .twb'); if (tb) tb.style.display = v === 'globe' ? '' : 'none'; } ui.querySelector('.legend').hidden = true; if (setup()) { tilt.visible = glow.visible = !isSeven && !isPlanes; if (seven) seven.visible = isSeven; if (planes) planes.visible = isPlanes; }
     if (setup()) { drawGlobePins('9180'); drawGlobePins('8080'); }
+    if (isPlanes) { ui.querySelector('.here').textContent = 'THE CELESTIAL PLANES — the realms on the chakra frequencies, dimensions 1–12'; R.style.display = 'none'; R.style.opacity = '0'; show3d(true); canvas.style.opacity = '1'; canvas.style.pointerEvents = 'auto'; target = { y: 0, x: 0, dist: 54, rate: 1.4 }; spin.vy = 0; spin.y = -0.5; spin.x = 0.15; spin.dist = 70; return; }
     if (isSeven) { ui.querySelector('.here').textContent = 'THE SEVEN KINGDOMS — floating colonies over the cracked Earth (saved for a later part of the story)'; ui.querySelector('.legend').hidden = false; R.style.display = 'none'; R.style.opacity = '0'; show3d(true); canvas.style.opacity = '1'; canvas.style.pointerEvents = 'auto'; target = null; spin.vy = 0; spin.y = 0.6; spin.x = 0.3; spin.dist = 4.4; return; }
     if (v === 'globe') { R.style.display = 'none'; R.style.opacity = '0'; show3d(true); canvas.style.opacity = '1'; canvas.style.pointerEvents = 'auto'; spin.vy = 0; spin.y = FACE_Y - 0.5; spin.x = FACE_X; spin.dist = 3.2; target = { y: FACE_Y, x: FACE_X, dist: 2.6, rate: 2.5 }; }
     else { show3d(false); canvas.style.pointerEvents = 'none'; R.style.display = 'block'; R.wrap.style.transition = 'none'; R.wrap.style.transform = 'translate(-50%,-50%) scale(1)'; setTimeout(() => { R.style.opacity = '1'; }, 30); }
   }
-  const NEXT = { globe: 'realm', realm: 'seven', seven: 'globe' }, PREV = { globe: 'seven', realm: 'globe', seven: 'realm' };
+  const NEXT = { globe: 'realm', realm: 'seven', seven: 'planes', planes: 'globe' }, PREV = { globe: 'planes', realm: 'globe', seven: 'realm', planes: 'seven' };
   const screen = {
     open() {
       if (opening.active || mode === 'screen' || !setup()) return; const H = HOST();
@@ -675,7 +759,7 @@
       canvas.style.zIndex = '41'; canvas.style.background = 'radial-gradient(circle at 50% 45%, #10182c, #03050b 70%)'; realmLayer().style.zIndex = '41'; buildUI().style.zIndex = '42';
       mode = 'screen'; unpause = H.pause ? H.pause() : null; buildUI().style.display = 'block'; setView(view);
     },
-    close() { if (mode !== 'screen') return; mode = null; canvas.style.zIndex = '14'; canvas.style.background = ''; realmLayer().style.zIndex = '14'; tilt.visible = glow.visible = true; if (seven) seven.visible = false; ui.style.display = 'none'; const R = realmLayer(); R.style.display = 'none'; R.style.opacity = '0'; show3d(false); canvas.style.pointerEvents = 'none'; if (unpause) unpause(); unpause = null; },
+    close() { if (mode !== 'screen') return; mode = null; canvas.style.zIndex = '14'; canvas.style.background = ''; realmLayer().style.zIndex = '14'; tilt.visible = glow.visible = true; if (seven) seven.visible = false; if (planes) planes.visible = false; ui.style.display = 'none'; const R = realmLayer(); R.style.display = 'none'; R.style.opacity = '0'; show3d(false); canvas.style.pointerEvents = 'none'; if (unpause) unpause(); unpause = null; },
     toggle() { mode === 'screen' ? screen.close() : screen.open(); },
   };
   window.addEventListener('wheel', e => { if (mode !== 'screen' || view === 'realm' || e.target !== canvas) return; e.preventDefault(); window.RISEN_WORLD_MAPS.zoomBy(e.deltaY > 0 ? 1.1 : 0.9); }, { passive: false });
