@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>RISEN World Maps</title>
+<style>
+/* VOICE: a game's own map screen, dark space. IDEA: the in-game world map, pocket size. PICTURE: the 3D globes themselves fill the screen.
+   COLOUR and TYPE: the game's violet and gold on deep space, system sans. LAYOUT: map full screen, a slim control dock at the bottom on phones. */
+html,body{margin:0;height:100%;background:#03050b;color:#fff;font-family:system-ui,-apple-system,sans-serif;overflow:hidden;-webkit-text-size-adjust:100%}
+#loading{position:fixed;inset:0;display:grid;place-items:center;z-index:100;background:#03050b;font-size:14px;letter-spacing:2px;color:#c69bff}
+#dock{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(3,5,11,.92) 30%)}
+#dock button{min-height:42px;padding:0 11px;font:700 11px system-ui;letter-spacing:1px;color:#ffe2a0;background:rgba(20,14,4,.9);border:1px solid rgba(255,194,58,.55);border-radius:6px}
+#dock button.v{color:#e6d8ff;border-color:rgba(198,155,255,.6);background:rgba(20,10,36,.9)}
+#dock button.on{background:#c69bff;color:#140a24}
+/* the shared map screen, made to fit a phone */
+#r8mapui .bar,#r8mapui .foot,#r8mapui .solarbar{display:none!important}
+#r8mapui .here{top:calc(10px + env(safe-area-inset-top))!important;width:92vw;text-align:center;font-size:11px!important;letter-spacing:1px!important;white-space:normal}
+#r8mapui .legend{top:calc(48px + env(safe-area-inset-top))!important;bottom:auto!important;max-height:52vh;width:min(320px,88vw)!important}
+#r8mapui .legend.closed{display:none}
+#infobtn{position:fixed;top:calc(40px + env(safe-area-inset-top));right:10px;z-index:61;min-height:40px;padding:0 12px;font:700 11px system-ui;letter-spacing:1px;color:#e6d8ff;background:rgba(20,10,36,.9);border:1px solid rgba(198,155,255,.6);border-radius:6px;display:none}
+@media (min-width:900px){#r8mapui .legend.closed{display:block}#infobtn{display:none!important}}
+</style></head><body>
+<div id="loading">LOADING THE WORLD MAPS…<br>building the globes</div>
+<button id="infobtn" type="button">KINGDOMS + ZODIAC</button>
+<div id="dock">
+  <button class="v" data-v="globe" type="button">9180 EARTH</button>
+  <button class="v" data-v="realm" type="button">9180 REALM</button>
+  <button class="v" data-v="seven" type="button">8080 KINGDOMS</button>
+  <button data-f="earth" type="button">EARTH</button>
+  <button data-f="sun" type="button">SUN</button>
+  <button data-f="system" type="button">SOLAR SYSTEM</button>
+  <button data-f="hour" type="button">+1 HOUR</button>
+  <button data-z="in" type="button">＋</button>
+  <button data-z="out" type="button">－</button>
+</div>
+<script>
+  // show any error on screen instead of a blank page
+  addEventListener('error', e => { const d = document.getElementById('loading') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'loading' })); d.style.display = 'grid'; d.textContent = 'MAP ERROR: ' + (e.message || e.type) + ' — please send Claude a screenshot'; });
+</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>if (!window.THREE) document.write('<script src="three.min.js"><\/script>');</script>
+<script src="realm_map_art.js"></script>
+<script src="pins.js"></script>
+<script>window.RISEN_MAPS_HOST = { game: 'all', place: () => null, blocked: () => false, pause: () => null, titleAnchor: () => null, opening: false };</script>
+<script src="risen_world_maps.js"></script>
+<script>
+{
+  const M = window.RISEN_WORLD_MAPS, dock = document.getElementById('dock'), info = document.getElementById('infobtn');
+  let view = 'globe';
+  const mark = () => dock.querySelectorAll('.v').forEach(b => b.classList.toggle('on', b.dataset.v === view));
+  const solar = on => dock.querySelectorAll('[data-f],[data-z]').forEach(b => { b.style.display = on ? '' : 'none'; });
+  const legend = () => document.querySelector('#r8mapui .legend');
+  function go(v) { view = v; M.setView(v); mark(); solar(v !== 'realm'); info.style.display = v === 'seven' ? 'block' : 'none'; const L = legend(); if (L && v === 'seven' && innerWidth < 900) L.classList.add('closed'); }
+  dock.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.v) { if (b.dataset.v === 'seven' && !window.__sevenBuilt) { window.__sevenBuilt = 1; const L = document.createElement('div'); L.id = 'loading'; L.textContent = 'BUILDING THE SEVEN KINGDOMS…'; document.body.appendChild(L); setTimeout(() => { go('seven'); L.remove(); }, 50); } else go(b.dataset.v); } else if (b.dataset.f === 'hour') M.addHour(); else if (b.dataset.f) M.focus(b.dataset.f); else if (b.dataset.z) M.zoomBy(b.dataset.z === 'in' ? 0.8 : 1.25); });
+  info.addEventListener('click', () => { const L = legend(); if (L) L.classList.toggle('closed'); });
+  // pinch to zoom
+  const pts = new Map(); let d0 = 0;
+  addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2) { const [a, b] = [...pts.values()]; d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+  addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2 && d0) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (d > 0) { M.zoomBy(d0 / d); d0 = d; } } });
+  const up = e => { pts.delete(e.pointerId); if (pts.size < 2) d0 = 0; }; addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  // keep the map screen open (closing just reopens it)
+  const close0 = M.screen.close; M.screen.close = () => { close0(); setTimeout(() => { M.screen.open(); M.setView(view); }, 0); };
+  setTimeout(() => { try { M.screen.open(); go('globe'); document.getElementById('loading').remove(); } catch (err) { document.getElementById('loading').textContent = 'MAP ERROR: ' + err.message; } }, 60);
+}
+</script>
+</body></html>
