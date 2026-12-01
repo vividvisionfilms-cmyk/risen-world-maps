@@ -4,7 +4,7 @@
      · 8080 — the Seven Kingdoms: floating colonies over the cracked Earth
    Event pins come from pins.js (window.RISEN_PINS); a game says who it is with window.RISEN_MAPS_HOST (see the end of this file).
    Build 1.34: the planets with their zodiac signs (number, glyph, element), the zodiac wheel, the zodiac trinity (wave / grid / current) on 8080,
-   and the same solar system on 9180, dead and cut off. F cycles Earth → Sun → Solar system.
+   and the same solar system on 9180, cut off from its networks (the sun the same as 8080's since Build 1.35); the Tower World model on the 9180 globe (1.35). F cycles Earth → Sun → Solar system.
    Build 1.33: the Sun and the solar clock (day/night + shortened seasons) on the 8080 Seven Kingdoms view — the start of the solar system.
    History: RISEN 8080 Build 1.29 (maps) and 1.30 (seven kingdoms); generalised in 1.31; 1.32 adds detail to the 8080 Seven Kingdoms (crystal clusters, hanging shards,
    light beams, orbit rings, emblem labels, lava veins, jagged mountains) — same shapes, sizes and rotation.
@@ -106,8 +106,7 @@
     const RX = REALM.u * W, RY = REALM.v * H;
     x.fillStyle = 'rgba(52,108,50,0.85)'; x.beginPath(); x.ellipse(RX, RY + 8, 70, 46, 0, 0, TAU); x.fill();
     x.fillStyle = 'rgba(160,70,36,0.9)'; x.beginPath(); x.ellipse(RX + 38, RY + 30, 22, 14, 0.4, 0, TAU); x.fill();
-    x.fillStyle = '#f4f6f8'; x.beginPath(); x.moveTo(RX - 9, RY + 6); x.lineTo(RX, RY - 10); x.lineTo(RX + 9, RY + 6); x.fill();
-    x.strokeStyle = 'rgba(170,120,255,0.95)'; x.lineWidth = 2.5; x.beginPath(); x.ellipse(RX, RY, 18, 7, 0, 0, TAU); x.stroke();
+    // (Build 1.35: the painted mountain and Sky Ring are gone; the Tower World model stands here)
     // energy veins over the land
     let s = 5; const rr = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
     for (let n = 0; n < 60; n++) { let px = rr() * W, py = H * (0.15 + rr() * 0.7); x.strokeStyle = ['rgba(110,240,255,0.35)', 'rgba(120,255,150,0.3)', 'rgba(255,90,70,0.3)'][n % 3]; x.lineWidth = 1 + rr(); x.beginPath(); x.moveTo(px, py); for (let k = 0; k < 14; k++) { px += (rr() - 0.5) * 34; py += (rr() - 0.5) * 18; x.lineTo(px, py); } x.stroke(); }
@@ -138,11 +137,118 @@
     // a pulsing marker on the realm
     ringMark = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.006, 8, 32), new THREE.MeshBasicMaterial({ color: 0xc69bff })); globe.add(ringMark);
     { const lat = (0.5 - REALM.v) * Math.PI, phi = REALM.u * TAU, th = Math.PI / 2 - lat; const p = new THREE.Vector3(-Math.cos(phi) * Math.sin(th), Math.cos(th), Math.sin(phi) * Math.sin(th)).multiplyScalar(1.01);
-      ringMark.position.copy(p); ringMark.lookAt(p.clone().multiplyScalar(2)); }
+      ringMark.position.copy(p); ringMark.lookAt(p.clone().multiplyScalar(2)); ringMark.visible = false;   // Build 1.35: the Tower World model stands here now
+      towerWorld = buildTowerWorld(); towerWorld.position.copy(p).multiplyScalar(0.995 / 1.01); towerWorld.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p.clone().normalize()); globe.add(towerWorld); }
     // stars
     { const g = new THREE.BufferGeometry(), n = 900, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const v = new THREE.Vector3().randomDirection().multiplyScalar(30 + Math.random() * 20); a.set([v.x, v.y, v.z], i * 3); }
       g.setAttribute('position', new THREE.BufferAttribute(a, 3)); scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.08 }))); }
     window.addEventListener('resize', size); size(); return true;
+  }
+  // ---------- THE TOWER WORLD (Build 1.35) ----------
+  // A model of the Ring City 3D Tower World, set on the 9180 globe where the Mid City Realm is. Proportions follow world.js
+  // (rim 23.2 km = 1): the upper landmass is a floating disc held up by THE TOWER over the round Lower City; on top, from the
+  // middle out — the white mountain with the Mountain Ring City round its foot and the Sky Ring above, the island sea, Mid City's
+  // walled ring on the shore, the forests, the jungle ring with the four mech temples, the red-rock badlands to the south-east,
+  // and the eight Outer Ring cities (the tower tribes) near the rim.
+  const TW_SCALE = 0.15; let towerWorld = null;
+  function twTopTexture() {
+    const W = 1024, c = document.createElement('canvas'); c.width = c.height = W; const x = c.getContext('2d'); if (!x || !x.createImageData) return null;
+    const N = makeNoise(2320), img = x.createImageData(W, W), d = img.data, H = W / 2;
+    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
+      const px = (i - H) / H, pz = (j - H) / H, r = Math.hypot(px, pz), a = Math.atan2(pz, px), n = N(px * 6 + 3, pz * 6 - 2, 4), n2 = N(px * 22, pz * 22, 3);
+      let R = 0, G = 0, B = 0;
+      if (r > 1) { const k = (j * W + i) * 4; d[k + 3] = 0; continue; }
+      if (r < 0.255) { R = 70 + n * 30; G = 130 + n * 40; B = 60 + n * 20; if (r > 0.235) { R = 206; G = 190; B = 140; } }              // the central island (beach round it)
+      else if (r < 0.505) { const sh = Math.max(0, 1 - Math.min(Math.abs(r - 0.255), Math.abs(r - 0.505)) / 0.05); R = 20 + sh * 40; G = 80 + sh * 70; B = 140 + sh * 50; }   // the island sea
+      else if (r < 0.54) { R = 150 + n2 * 30; G = 146 + n2 * 28; B = 138 + n2 * 24; }                                              // Mid City
+      else { const jg = Math.max(0, Math.min(1, (r - 0.62) / 0.04)) * (1 - Math.max(0, Math.min(1, (r - 0.84) / 0.03)));
+        R = 56 + n * 26 - jg * 26; G = 112 + n * 34 - jg * 30; B = 50 + n * 14 - jg * 14;                                       // forests, darker in the jungle ring
+        const sw = N(px * 9 - 5, pz * 9 + 4, 3); if (jg > 0.5 && sw > 0.28) { R = 52; G = 64; B = 40; }                         // swamps
+        const da = Math.atan2(Math.sin(a - 0.75), Math.cos(a - 0.75)); if (Math.abs(da) < 0.42 && r > 0.6 && r < 0.97) { const t = Math.min(1, (0.42 - Math.abs(da)) * 6) * Math.min(1, (0.97 - r) * 14); R += (168 - R) * t; G += (78 - G) * t; B += (40 - B) * t; }   // the red-rock badlands, south-east
+        if (r > 0.955) { R = 120 + n2 * 30; G = 100 + n2 * 24; B = 80 + n2 * 20; } }                                              // the rim
+      const k = (j * W + i) * 4; d[k] = R; d[k + 1] = G; d[k + 2] = B; d[k + 3] = 255;
+    }
+    x.putImageData(img, 0, 0);
+    x.strokeStyle = 'rgba(214,196,150,.85)'; x.lineWidth = 3;   // the roads out of Mid City's gates to the temples and the outer cities
+    for (let q = 0; q < 8; q++) { const a = q * Math.PI / 4; x.beginPath(); x.moveTo(H + Math.cos(a) * H * 0.54, H + Math.sin(a) * H * 0.54); x.lineTo(H + Math.cos(a) * H * 0.93, H + Math.sin(a) * H * 0.93); x.stroke(); }
+    x.strokeStyle = 'rgba(214,196,150,.7)'; x.lineWidth = 2; x.beginPath(); x.arc(H, H, H * 0.522, 0, TAU); x.stroke();          // Mid City's ring road
+    x.fillStyle = 'rgba(40,40,46,.55)'; for (let q = 0; q < 900; q++) { const a = Math.random() * TAU, r = 0.508 + Math.random() * 0.028; x.fillRect(H + Math.cos(a) * r * H - 2, H + Math.sin(a) * r * H - 2, 4, 4); }   // city blocks
+    let s = 77; const rr = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+    for (let q = 0; q < 14; q++) { const a = rr() * TAU, r = 0.3 + rr() * 0.17, w = 8 + rr() * 16; x.fillStyle = '#cfc09a'; x.beginPath(); x.ellipse(H + Math.cos(a) * r * H, H + Math.sin(a) * r * H, w + 2, w * 0.7 + 2, a, 0, TAU); x.fill(); x.fillStyle = '#4f8f44'; x.beginPath(); x.ellipse(H + Math.cos(a) * r * H, H + Math.sin(a) * r * H, w, w * 0.7, a, 0, TAU); x.fill(); }   // the islands
+    const t = new THREE.CanvasTexture(c); if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  function stripeTex(base, lit, rows) {   // tower / building walls: dark panels with rows of lit windows
+    const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d'); if (!x || !x.fillRect) return null;
+    x.fillStyle = base; x.fillRect(0, 0, 64, 256); for (let r = 0; r < rows; r++) for (let q = 0; q < 8; q++) if (Math.random() < 0.7) { x.fillStyle = lit; x.globalAlpha = 0.5 + Math.random() * 0.5; x.fillRect(q * 8 + 2, r * (256 / rows) + 3, 4, 256 / rows * 0.35); }
+    x.globalAlpha = 1; const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+  }
+  function buildTowerWorld() {
+    const T = new THREE.Group(); T.name = 'tower-world-9180'; const labels = [], glows = [];
+    const std = (col, o) => new THREE.MeshStandardMaterial(Object.assign({ color: col, roughness: 0.85, metalness: 0.05 }, o || {}));
+    const DY = 0.72, TH = 0.05;   // the disc's underside height above the ground, its thickness
+    // THE TOWER: the shaft that holds the upper world up, with lit window bands and four buttresses
+    const towerTex = stripeTex('#22232c', '#ffd890', 40); if (towerTex) towerTex.repeat.set(6, 1);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.11, DY, 32), std(0xffffff, { map: towerTex, metalness: 0.5, roughness: 0.5, emissive: 0x302010, emissiveMap: towerTex, emissiveIntensity: 0.9 })); shaft.position.y = DY / 2; T.add(shaft);
+    for (let q = 0; q < 4; q++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.025, DY * 0.5, 0.09), std(0x3a3c48, { metalness: 0.4 })); const a = q * Math.PI / 2 + Math.PI / 4; b.position.set(Math.cos(a) * 0.12, DY * 0.25, Math.sin(a) * 0.12); b.rotation.y = -a; T.add(b); }
+    // the hanging rock under the disc (layered strata) the tower runs up into
+    { const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d'); let tex = null;
+      if (x && x.fillRect) { for (let r = 0; r < 256; r += 8) { const v = 70 + Math.random() * 50; x.fillStyle = 'rgb(' + (v + 30 | 0) + ',' + (v + 10 | 0) + ',' + (v - 10 | 0) + ')'; x.fillRect(0, r, 64, 8); } tex = new THREE.CanvasTexture(c); tex.wrapS = THREE.RepeatWrapping; tex.repeat.set(10, 1); }
+      const g = new THREE.ConeGeometry(1, 0.42, 72, 6, true); const pa = g.attributes.position; for (let i = 0; i < pa.count; i++) { const y = pa.getY(i); if (y < 0.2) { const f = 1 + (Math.random() - 0.5) * 0.12; pa.setX(i, pa.getX(i) * f); pa.setZ(i, pa.getZ(i) * f); } } g.computeVertexNormals();
+      const under = new THREE.Mesh(g, std(0xffffff, { map: tex, side: THREE.DoubleSide, roughness: 1 })); under.rotation.x = Math.PI; under.position.y = DY - 0.21; T.add(under); }
+    // the upper landmass
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.99, TH, 128), [std(0x6a5440, { roughness: 1 }), std(0xffffff, { map: twTopTexture() }), std(0x4a3a2c)]); disc.position.y = DY + TH / 2; T.add(disc);
+    const TOP = DY + TH;
+    const sea = new THREE.Mesh(new THREE.RingGeometry(0.255, 0.505, 96), new THREE.MeshStandardMaterial({ color: 0x3a8ad0, roughness: 0.15, metalness: 0.2, transparent: true, opacity: 0.55 })); sea.rotation.x = -Math.PI / 2; sea.position.y = TOP + 0.002; T.add(sea);
+    // the central island: the white mountain, the Mountain Ring City round its foot, the Sky Ring above
+    { const g = new THREE.ConeGeometry(0.15, 0.34, 40, 8); const pa = g.attributes.position, cols = []; for (let i = 0; i < pa.count; i++) { const y = pa.getY(i); if (y < 0.16) { const f = 1 + (Math.random() - 0.5) * 0.22; pa.setX(i, pa.getX(i) * f); pa.setZ(i, pa.getZ(i) * f); } const w = (y + 0.17) / 0.34; cols.push(0.55 + w * 0.43, 0.56 + w * 0.42, 0.6 + w * 0.39); }
+      g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, std(0xffffff, { vertexColors: true, flatShading: true })); m.position.y = TOP + 0.17; T.add(m);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.195, 0.026, 10, 96), std(0xd8d2c4)); ring.rotation.x = Math.PI / 2; ring.scale.z = 0.6; ring.position.y = TOP + 0.01; T.add(ring);
+      const sky = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.006, 8, 96), new THREE.MeshBasicMaterial({ color: 0xc69bff })); sky.rotation.x = Math.PI / 2; sky.position.y = TOP + 0.16; T.add(sky); glows.push(sky); }
+    // instanced buildings: the Mountain Ring City, Mid City, the Lower City, island villages
+    const dummy = new THREE.Object3D();
+    function blocks(n, place, mat) { const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, n); for (let i = 0; i < n; i++) { place(i, dummy); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); } T.add(im); return im; }
+    const cityMat = std(0xffffff, { map: stripeTex('#b8b0a2', '#ffe6a8', 10), emissive: 0x201810, roughness: 0.7 });
+    blocks(140, (i, o) => { const a = i / 140 * TAU, r = 0.18 + Math.random() * 0.03, h = 0.008 + Math.random() * 0.022; o.position.set(Math.cos(a) * r, TOP + 0.02 + h / 2, Math.sin(a) * r); o.scale.set(0.009, h, 0.009); o.rotation.set(0, -a, 0); }, cityMat);
+    blocks(420, (i, o) => { const a = Math.random() * TAU, r = 0.509 + Math.random() * 0.026, h = 0.006 + Math.random() ** 2 * 0.035; o.position.set(Math.cos(a) * r, TOP + h / 2, Math.sin(a) * r); o.scale.set(0.007, h, 0.007); o.rotation.set(0, -a, 0); }, cityMat);
+    const lowMat = std(0xffffff, { map: stripeTex('#3a3640', '#ffb860', 12), emissive: 0x402410, emissiveIntensity: 1.2 });
+    blocks(360, (i, o) => { const a = Math.random() * TAU, r = 0.15 + Math.random() * 0.33, h = 0.006 + Math.random() * 0.028; o.position.set(Math.cos(a) * r, h / 2, Math.sin(a) * r); o.scale.set(0.012, h, 0.012); o.rotation.set(0, -a, 0); }, lowMat);
+    { const base = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.5, 64), std(0x4a4650, { side: THREE.DoubleSide })); base.rotation.x = -Math.PI / 2; base.position.y = 0.002; T.add(base);
+      const lg = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.48, 64), new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); lg.rotation.x = -Math.PI / 2; lg.position.y = 0.04; T.add(lg); }
+    // Mid City's wall, with gate towers
+    { const wall = new THREE.Mesh(new THREE.CylinderGeometry(0.542, 0.542, 0.022, 160, 1, true), std(0xd0c6ae, { side: THREE.DoubleSide })); wall.position.y = TOP + 0.011; T.add(wall);
+      for (let q = 0; q < 16; q++) { const a = q * TAU / 16, g = new THREE.Mesh(new THREE.BoxGeometry(0.014, q % 2 ? 0.03 : 0.045, 0.014), std(0xe0d6be)); g.position.set(Math.cos(a) * 0.542, TOP + (q % 2 ? 0.015 : 0.0225), Math.sin(a) * 0.542); T.add(g); } }
+    // the island villages
+    blocks(40, (i, o) => { const a = (i % 14) / 14 * TAU + 0.2, r = 0.33 + ((i * 37) % 13) / 13 * 0.14; o.position.set(Math.cos(a) * r, TOP + 0.006, Math.sin(a) * r); o.scale.set(0.008, 0.01, 0.008); }, cityMat);
+    // forest tufts over the outer lands
+    { const im = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 2.4, 6), std(0x2f6a30, { flatShading: true }), 700); let n = 0;
+      for (let i = 0; i < 2000 && n < 700; i++) { const a = Math.random() * TAU, r = 0.56 + Math.random() * 0.39; const da = Math.atan2(Math.sin(a - 0.75), Math.cos(a - 0.75)); if (Math.abs(da) < 0.45 && r > 0.6) continue; if (Math.abs(r - 0.767) < 0.04 && [0, Math.PI / 2, Math.PI, -Math.PI / 2].some(t => Math.abs(Math.atan2(Math.sin(a - t), Math.cos(a - t))) < 0.08)) continue;
+        const s2 = 0.006 + Math.random() * 0.006 + (r > 0.62 && r < 0.86 ? 0.004 : 0); dummy.position.set(Math.cos(a) * r, TOP + s2 * 1.2, Math.sin(a) * r); dummy.scale.set(s2, s2, s2); dummy.rotation.set(0, 0, 0); dummy.updateMatrix(); im.setMatrixAt(n++, dummy.matrix); }
+      im.count = n; T.add(im); }
+    // the red rocks (south-east)
+    for (let q = 0; q < 26; q++) { const a = 0.75 + (Math.random() - 0.5) * 0.7, r = 0.63 + Math.random() * 0.3, h = 0.01 + Math.random() * 0.03; const m = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.012, h, 5), std(0xa8502a, { flatShading: true })); m.position.set(Math.cos(a) * r, TOP + h / 2, Math.sin(a) * r); T.add(m); }
+    // the four mech temples in the jungle ring (from world.js: Frost Stag east, Iron Dragon, Verdant Wolf, Earth Bear)
+    const TEMPLES_TW = [['TEMPLE OF THE FROST STAG', 0, 0xbfe8ff, '#9ad8ff'], ['TEMPLE OF THE IRON DRAGON', -Math.PI / 2, 0xff5a3a, '#ff8a6a'], ['TEMPLE OF THE VERDANT WOLF', Math.PI / 2, 0x5aff8a, '#7aff9a'], ['TEMPLE OF THE EARTH BEAR', Math.PI, 0xd0a060, '#e0b070']];
+    for (const [nm, a, col, css] of TEMPLES_TW) { const g = new THREE.Group(); g.position.set(Math.cos(a) * 0.767, TOP, Math.sin(a) * 0.767);
+      [0.05, 0.036, 0.022].forEach((w, k) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, 0.012, w), std(0x8a8678)); b.position.y = 0.006 + k * 0.012; g.add(b); });
+      const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.009), new THREE.MeshBasicMaterial({ color: col })); core.position.y = 0.05; g.add(core); glows.push(core);
+      const lb = label([[nm, 22, css]], css, 420, 44, 0.34); lb.position.set(0, 0.1, 0); g.add(lb); labels.push(lb); T.add(g); }
+    // the eight Outer Ring cities near the rim: the tower tribes
+    const tribeMat = std(0xffffff, { map: stripeTex('#2a2c36', '#9ad8ff', 30), emissive: 0x0a1420, metalness: 0.4, roughness: 0.5 });
+    for (let c8 = 0; c8 < 8; c8++) { const a0 = c8 * TAU / 8 + TAU / 16;
+      blocks(11, (i, o) => { const a = a0 + (Math.random() - 0.5) * 0.14, r = 0.9 + Math.random() * 0.05, h = i === 0 ? 0.16 : 0.04 + Math.random() * 0.09; o.position.set(Math.cos(a) * r, TOP + h / 2, Math.sin(a) * r); o.scale.set(i === 0 ? 0.016 : 0.01, h, i === 0 ? 0.016 : 0.01); o.rotation.set(0, Math.random() * 3, 0); }, tribeMat);
+      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.006, 8, 6), new THREE.MeshBasicMaterial({ color: 0x9ad8ff })); beacon.position.set(Math.cos(a0) * 0.925, TOP + 0.175, Math.sin(a0) * 0.925); T.add(beacon); glows.push(beacon); }
+    // labels
+    const L = (lines, col, w, h, sc, x, y, z) => { const l = label(lines, col, w, h, sc); l.position.set(x, y, z); T.add(l); labels.push(l); return l; };
+    L([['THE TOWER WORLD', 30, '#fff'], ['the Mid City Realm · 9180', 20, '#c69bff']], '#c69bff', 460, 90, 0.62, 0, TOP + 0.55, 0);
+    L([['MOUNTAIN RING CITY · the Sky Ring', 20, '#e8e0ff']], '#c69bff', 440, 40, 0.36, 0, TOP + 0.3, 0.12);
+    L([['MID CITY', 22, '#fff']], '#d0c6ae', 180, 44, 0.2, 0, TOP + 0.08, 0.54);
+    L([['THE ISLAND SEA', 20, '#9ad8ff']], '#3a8ad0', 240, 40, 0.24, -0.38, TOP + 0.05, 0.05);
+    L([['RED-ROCK BADLANDS', 20, '#ff9a6a']], '#a8502a', 280, 40, 0.28, Math.cos(0.75) * 0.8, TOP + 0.07, Math.sin(0.75) * 0.8);
+    L([['OUTER RING CITIES · the tower tribes', 20, '#9ad8ff']], '#9ad8ff', 460, 40, 0.42, Math.cos(TAU / 16) * 0.92, TOP + 0.24, Math.sin(TAU / 16) * 0.92);
+    L([['THE TOWER', 22, '#ffd890']], '#ffd890', 200, 44, 0.22, 0.2, DY * 0.3, 0.2);
+    L([['THE LOWER CITY', 20, '#ffb860']], '#ffb860', 240, 40, 0.26, 0.3, 0.06, 0.3);
+    T.scale.setScalar(TW_SCALE); T.userData = { labels, glows };
+    return T;
   }
   // ---------- THE SOLAR SYSTEM + ZODIAC (Build 1.34) ----------
   // The planets, each with its zodiac sign (modern rulerships), the sign's number in the wheel (Aries 1 … Pisces 12, Ophiuchus 13)
@@ -191,10 +297,10 @@
   function buildSolar(opts) {
     const dead = !!opts.dead, G = new THREE.Group(); G.name = dead ? 'solar-9180-dead' : 'solar-8080'; const labels = [], movers = [], fx = [];
     // the sun (9180 only — the 8080 sun is the one built with the Seven Kingdoms)
-    if (opts.sun) { const sb = new THREE.Mesh(new THREE.SphereGeometry(1.4, 48, 32), new THREE.MeshBasicMaterial({ color: dead ? 0x9a3a1a : 0xffc040 })); G.add(sb);
-      const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); if (x && x.createRadialGradient) { const gr = x.createRadialGradient(128, 128, 0, 128, 128, 128); gr.addColorStop(0, dead ? 'rgba(200,90,50,.8)' : 'rgba(255,240,200,1)'); gr.addColorStop(0.35, dead ? 'rgba(120,40,20,.35)' : 'rgba(255,160,60,.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
-        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); sp.scale.set(dead ? 4.5 : 7, dead ? 4.5 : 7, 1); G.add(sp); }
-      const lb = label([['THE SUN  ☉  ♌ LEO 5 · FIRE', 30, '#fff'], [dead ? '9180 · burning out' : '8080', 22, dead ? '#e08a6a' : '#ffe2a0']], dead ? '#a04a2a' : ELEM.FIRE, 560, 110, 6); lb.position.y = 3.4; G.add(lb); labels.push(lb); }
+    if (opts.sun) { const sd = false;   // Build 1.35: the 9180 sun burns the same as 8080's; only its networks are cut const sb = new THREE.Mesh(new THREE.SphereGeometry(1.4, 48, 32), new THREE.MeshBasicMaterial({ color: sd ? 0x9a3a1a : 0xffc040 })); G.add(sb);
+      const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); if (x && x.createRadialGradient) { const gr = x.createRadialGradient(128, 128, 0, 128, 128, 128); gr.addColorStop(0, sd ? 'rgba(200,90,50,.8)' : 'rgba(255,240,200,1)'); gr.addColorStop(0.35, sd ? 'rgba(120,40,20,.35)' : 'rgba(255,160,60,.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); sp.scale.set(7, 7, 1); G.add(sp); }
+      const lb = label([['THE SUN  ☉  ♌ LEO 5 · FIRE', 30, '#fff'], [dead ? '9180 · not connected to its networks' : '8080', 22, dead ? '#9ad8ff' : '#ffe2a0']], ELEM.FIRE, 560, 110, 6); lb.position.y = 3.4; G.add(lb); labels.push(lb); }
     else { const lb = label([['THE SUN  ☉  ♌ LEO 5 · FIRE', 30, '#fff']], ELEM.FIRE, 560, 70, 3.6); lb.position.y = 2.6; G.add(lb); labels.push(lb); }
     // orbits and planets
     for (const P of PLANETS) {
@@ -233,6 +339,19 @@
         const sg = new THREE.Group(); sg.add(sq); const nl = label([['CURRENT ' + k, 24, '#ff4a8a']], '#ff4a8a', 220, 50, 3.2); nl.position.set(h, 0.6, h); sg.add(nl);
         const pulse = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.35, 0.35), new THREE.MeshBasicMaterial({ color: 0xffa0c8 })); sg.add(pulse); tri.current.add(sg); fx.push({ square: sg, pulse, h, k }); }
       const triRoot = new THREE.Group(); triRoot.add(tri.wave, tri.grid, tri.current); G.add(triRoot); tri.root = triRoot;
+    }
+    if (dead) {   // Build 1.35: 9180 — the same wave, grid and current, but cut loose from the sun: broken, dim, still, and reading 0
+      const off = new THREE.Group(); off.name = 'networks-disconnected';
+      for (let k = 0; k < 4; k++) for (let q = 0; q < 3; q++) off.add(ringLine(3 + k * 4.5, 0x4ae0ff, 0.16, 0.07 + (q % 2) * 0.05, k * 1.1 + q * 2.1));   // WAVE: ripple arcs that never close
+      for (let i = 0; i < 9; i++) { const v = -16 + i * 4, a0 = -30 + ((i * 7) % 11) * 4, len = 3 + (i % 3) * 2, ax = i % 2;   // GRID: severed straight pieces
+        const pts = ax ? [new THREE.Vector3(v, -0.05, a0), new THREE.Vector3(v, -0.05, a0 + len)] : [new THREE.Vector3(a0, -0.05, v), new THREE.Vector3(a0 + len, -0.05, v)];
+        off.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.18, depthWrite: false }))); }
+      for (let k = 1; k <= 3; k++) { const h = k * 7.5, c = 1.6 + k * 0.4;   // CURRENT: only the corners of the squares are left
+        for (const [sx, sz] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) off.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(sx * h, 0.05, sz * (h - c)), new THREE.Vector3(sx * h, 0.05, sz * h), new THREE.Vector3(sx * (h - c), 0.05, sz * h)]), new THREE.LineBasicMaterial({ color: 0xff4a8a, transparent: true, opacity: 0.3, depthWrite: false }))); }
+      const tag = (t, sub, col, x, z) => { const l = label([[t, 24, col], [sub, 18, '#9a9aa8']], col, 300, 74, 3.4); l.position.set(x, 0.5, z); l.material.opacity = 0.75; off.add(l); };
+      tag('WAVE 0 / 7', 'not connected', '#4ae0ff', 10, 3); tag('GRID 0 / 17', 'not connected', '#ffd23a', -14, -18); tag('CURRENT 0 / 4', 'not connected', '#ff4a8a', 15, 15);
+      const nl = label([['THE NETWORKS · NOT CONNECTED', 26, '#9ad8ff'], ['the sun still burns — the wave, grid and current do not reach 9180', 17, '#c8c8d8']], '#4ae0ff', 620, 86, 7); nl.position.set(-4, 7.2, -4); off.add(nl);
+      G.add(off); tri.root = off;
     }
     G.userData = { labels, tri,
       update(t, days, dist) {
@@ -414,11 +533,12 @@
   let last = 0;
   function loop(t) {   // (loop.lastLabel throttles the clock label)
     raf = requestAnimationFrame(loop); const dt = Math.min(0.05, (t - (last || t)) / 1000); last = t;
-    if (target) { const k = 1 - Math.exp(-dt * (target.rate || 1.2)); spin.y += (target.y - spin.y) * k; spin.x += (target.x - spin.x) * k; spin.dist += (target.dist - spin.dist) * k; spin.cx = (spin.cx || 0) + (((target.cx != null ? target.cx : 0)) - (spin.cx || 0)) * k; }
+    if (target) { const k = 1 - Math.exp(-dt * (target.rate || 1.2)); spin.y += (target.y - spin.y) * k; spin.x += (target.x - spin.x) * k; spin.dist += (target.dist - spin.dist) * k; spin.cx = (spin.cx || 0) + (((target.cx != null ? target.cx : 0)) - (spin.cx || 0)) * k; for (const kk of ['cy', 'ly', 'lz']) spin[kk] = (spin[kk] || 0) + ((target[kk] || 0) - (spin[kk] || 0)) * k; }
     else spin.y += spin.vy * dt;   // free spin (globe after a drag, or the seven realms)
     if (pivot9) { pivot9.rotation.y = spin.y; pivot9.visible = tilt.visible && mode === 'screen'; if (pivot9.visible) sys9.userData.update(t, (CLOCK.day - 1) + CLOCK.hours / 24, spin.dist); }
-    globe.rotation.y = spin.y; clouds.rotation.y = spin.y + t * 0.00002; tilt.rotation.x = spin.x; cam.position.z = spin.dist; cam.position.x = spin.cx || 0;
+    globe.rotation.y = spin.y; clouds.rotation.y = spin.y + t * 0.00002; tilt.rotation.x = spin.x; cam.position.set(spin.cx || 0, spin.cy || 0, spin.dist); cam.lookAt(spin.cx || 0, spin.ly || 0, spin.lz || 0);
     ringMark.scale.setScalar(1 + Math.sin(t * 0.006) * 0.25);
+    if (towerWorld) { const near = spin.dist < 2.05 && tilt.visible; towerWorld.userData.labels.forEach(l => { l.visible = near; }); towerWorld.userData.glows.forEach((g, k) => { g.material.color.offsetHSL(0, 0, 0); g.scale.setScalar(1 + Math.sin(t * 0.004 + k) * 0.2); }); }
     if (seven && seven.visible) { CLOCK.tick(dt); const U = seven.userData, dec = CLOCK.declination();
       U.planet.rotation.y = (CLOCK.hours / 24) * TAU + Math.PI / 2;   // the planet turns once per game day (24 real minutes)
       U.sunG.position.set(-Math.cos(dec) * U.SUN_DIST, Math.sin(dec) * U.SUN_DIST, 0); U.sunLight.position.copy(U.sunG.position);
@@ -484,7 +604,7 @@
       if (i === 2) target = { y: FACE_Y, x: FACE_X, dist: 2.05, rate: 1.0 };
       if (i === 3) target = { y: FACE_Y + 0.02, x: FACE_X, dist: 1.45, rate: 1.0 };
       if (i === 4) {   // dissolve into the realm map and push in on Level 1
-        target = { y: FACE_Y, x: FACE_X, dist: 1.12, rate: 1 };
+        target = { y: FACE_Y, x: FACE_X, dist: 1.3, rate: 1 };
         const R = realmLayer(); pinTo('badlands'); R.wrap.style.transition = 'none'; R.wrap.style.transform = 'translate(-50%,-50%) scale(0.55)'; R.style.display = 'block';
         void R.offsetWidth; setTimeout(() => { R.style.opacity = '1'; R.wrap.style.transition = 'transform 5s cubic-bezier(.4,0,.2,1)'; zoomTo('badlands', 2.6); }, 40); opening.realmAt = performance.now();
         setTimeout(() => { if (opening.active) canvas.style.opacity = '0'; }, 1400);
@@ -510,7 +630,7 @@
       + '</div><div style="margin-top:8px;border-top:1px solid rgba(255,255,255,.15);padding-top:8px"><b style="color:#c69bff">THE ZODIAC TRINITY</b>'
       + '<span style="color:#4ae0ff">○ WAVE</span> — circular ripples (1) · <span style="color:#ffd23a">┼ GRID</span> — straight lines, the life grid (2) · <span style="color:#ff4a8a">□ CURRENT</span> — squares (3). Keys 1 / 2 / 3 show or hide each.</div>'
       + '<div style="margin-top:8px;border-top:1px solid rgba(255,255,255,.15);padding-top:8px"><b style="color:#ffc23a">ZODIAC TECHNIQUES IN THE STORY</b>' + Object.entries(MOVES).map(([k, v]) => '<span style="color:' + ELEM[SIGN[k][3]] + '">' + SIGN[k][2] + ' ' + k + ' ' + SIGN[k][0] + '</span>: ' + v.join(', ')).join('<br>') + '</div>';
-    const sb = document.createElement('div'); sb.className = 'solarbar'; sb.innerHTML = '<button data-f="earth">EARTH</button><button data-f="sun">THE SUN</button><button data-f="system">SOLAR SYSTEM</button><button data-f="hour">+1 HOUR</button><span class="hint">F cycles · T +1 hour</span>'; ui.appendChild(sb);
+    const sb = document.createElement('div'); sb.className = 'solarbar'; sb.innerHTML = '<button data-f="earth">EARTH</button><button data-f="sun">THE SUN</button><button data-f="system">SOLAR SYSTEM</button><button data-f="tower" class="twb">TOWER WORLD</button><button data-f="hour">+1 HOUR</button><span class="hint">F cycles · W Tower World · T +1 hour</span>'; ui.appendChild(sb);
     sb.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { if (b.dataset.f === 'hour') addHour(); else focusSolar(b.dataset.f); }));
     document.body.appendChild(ui);
     window.addEventListener('pointerdown', e => { if (mode === 'screen' && view !== 'realm' && e.target === canvas) drag = { x: e.clientX, y: e.clientY }; });
@@ -528,6 +648,7 @@
   function focusSolar(which) {   // swing the view: the Earth, the Sun beside it, or the whole solar system from above
     focus = which; spin.vy = 0; const is8080 = view === 'seven';
     if (which === 'sun') target = { y: Math.PI, x: 0.1, dist: 12.5, cx: 3.6, rate: 1.6 };   // the Sun to the right, the Earth still in frame
+    else if (which === 'tower') target = { y: FACE_Y, x: FACE_X - 0.6, dist: 1.55, cy: 0.35, ly: 0.6, lz: 0.88, cx: 0, rate: 1.6 };   // Build 1.35: the Tower World, seen from the side
     else if (which === 'system') target = { y: Math.PI + 0.3, x: is8080 ? 1.25 : 0.75, dist: 80, cx: 7, rate: 1.4 };
     else target = is8080 ? { y: 0.6, x: 0.3, dist: 4.4, cx: 0, rate: 1.6 } : { y: FACE_Y, x: FACE_X, dist: 2.6, cx: 0, rate: 1.6 };
   }
@@ -536,7 +657,7 @@
     view = v; buildUI().querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
     const R = realmLayer(), p = pinAt(HOST().place());
     ui.querySelector('.here').textContent = p ? (p.lvl ? p.lvl + ' · ' : '') + p.name : 'THE MID CITY REALM · year 9180'; drawRealmPins();
-    spin.cx = 0; focus = 'earth'; const isSeven = v === 'seven'; if (isSeven) ensureSeven(); { const sbx = ui.querySelector('.solarbar'); if (sbx) sbx.style.display = v === 'realm' ? 'none' : 'flex'; } ui.querySelector('.legend').hidden = true; if (setup()) { tilt.visible = glow.visible = !isSeven; if (seven) seven.visible = isSeven; }
+    spin.cx = 0; spin.cy = spin.ly = spin.lz = 0; focus = 'earth'; const isSeven = v === 'seven'; if (isSeven) ensureSeven(); { const sbx = ui.querySelector('.solarbar'); if (sbx) sbx.style.display = v === 'realm' ? 'none' : 'flex'; const tb = ui.querySelector('.solarbar .twb'); if (tb) tb.style.display = v === 'globe' ? '' : 'none'; } ui.querySelector('.legend').hidden = true; if (setup()) { tilt.visible = glow.visible = !isSeven; if (seven) seven.visible = isSeven; }
     if (setup()) { drawGlobePins('9180'); drawGlobePins('8080'); }
     if (isSeven) { ui.querySelector('.here').textContent = 'THE SEVEN KINGDOMS — floating colonies over the cracked Earth (saved for a later part of the story)'; ui.querySelector('.legend').hidden = false; R.style.display = 'none'; R.style.opacity = '0'; show3d(true); canvas.style.opacity = '1'; canvas.style.pointerEvents = 'auto'; target = null; spin.vy = 0; spin.y = 0.6; spin.x = 0.3; spin.dist = 4.4; return; }
     if (v === 'globe') { R.style.display = 'none'; R.style.opacity = '0'; show3d(true); canvas.style.opacity = '1'; canvas.style.pointerEvents = 'auto'; spin.vy = 0; spin.y = FACE_Y - 0.5; spin.x = FACE_X; spin.dist = 3.2; target = { y: FACE_Y, x: FACE_X, dist: 2.6, rate: 2.5 }; }
@@ -559,7 +680,7 @@
     if (mode !== 'screen') return;
     if (e.code === 'Escape') screen.close();
     if (e.code === 'KeyE') setView(NEXT[view]); if (e.code === 'KeyQ') setView(PREV[view]);
-    if (view !== 'realm') { if (e.code === 'KeyT') addHour(); if (e.code === 'KeyF') focusSolar(FOCUS_NEXT[focus]); }
+    if (view !== 'realm') { if (e.code === 'KeyT') addHour(); if (e.code === 'KeyF') focusSolar(FOCUS_NEXT[focus]); if (e.code === 'KeyW' && view === 'globe') focusSolar('tower'); }
     if (view === 'seven') { const T3 = seven.userData.solar.userData.tri; if (e.code === 'Digit1') T3.wave.visible = !T3.wave.visible; if (e.code === 'Digit2') T3.grid.visible = !T3.grid.visible; if (e.code === 'Digit3') T3.current.visible = !T3.current.visible; }
     if (view !== 'realm') { if (e.code === 'ArrowLeft') { spin.y -= 0.15; target = null; } if (e.code === 'ArrowRight') { spin.y += 0.15; target = null; } if (e.code === 'ArrowUp') spin.x = Math.max(-1.2, spin.x - 0.1); if (e.code === 'ArrowDown') spin.x = Math.min(1.2, spin.x + 0.1); }
   }, true);
