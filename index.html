@@ -30,6 +30,7 @@ html,body{margin:0;height:100%;background:#03050b;color:#fff;font-family:system-
   <button data-f="sun" type="button">SUN</button>
   <button data-f="system" type="button">SOLAR SYSTEM</button>
   <button data-f="tower" id="twbtn" type="button">TOWER WORLD</button>
+  <button data-f="quantum" id="qmbtn" type="button">QUANTUM MAP</button>
   <button data-f="hour" type="button">+1 HOUR</button>
   <button data-z="in" type="button">＋</button>
   <button data-z="out" type="button">－</button>
@@ -51,9 +52,10 @@ html,body{margin:0;height:100%;background:#03050b;color:#fff;font-family:system-
   const mark = () => dock.querySelectorAll('.v').forEach(b => b.classList.toggle('on', b.dataset.v === view));
   const solar = on => dock.querySelectorAll('[data-f],[data-z]').forEach(b => { b.style.display = on ? '' : 'none'; });
   const legend = () => document.querySelector('#r8mapui .legend');
-  function go(v) { view = v; M.setView(v); mark(); solar(v !== 'realm' && v !== 'planes'); dock.querySelectorAll('[data-z]').forEach(b => { b.style.display = v === 'realm' ? 'none' : ''; }); info.style.display = v === 'seven' ? 'block' : 'none'; document.getElementById('twbtn').style.display = v === 'globe' ? '' : 'none'; const L = legend(); if (L && v === 'seven' && innerWidth < 900) L.classList.add('closed'); }
+  function go(v) { view = v; M.setView(v); mark(); solar(v !== 'realm' && v !== 'planes'); dock.querySelectorAll('[data-z]').forEach(b => { b.style.display = v === 'realm' ? 'none' : ''; }); info.style.display = v === 'seven' ? 'block' : 'none'; document.getElementById('twbtn').style.display = v === 'globe' ? '' : 'none'; document.getElementById('qmbtn').style.display = v === 'seven' ? '' : 'none'; document.getElementById('qmbtn').classList.remove('on'); const L = legend(); if (L && v === 'seven' && innerWidth < 900) L.classList.add('closed'); }
   dock.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.v) { if (b.dataset.v === 'seven' && !window.__sevenBuilt) { window.__sevenBuilt = 1; const L = document.createElement('div'); L.id = 'loading'; L.textContent = 'BUILDING THE SEVEN KINGDOMS…'; document.body.appendChild(L); setTimeout(() => { go('seven'); L.remove(); }, 50); } else go(b.dataset.v); } else if (b.dataset.f === 'hour') M.addHour(); else if (b.dataset.f) M.focus(b.dataset.f); else if (b.dataset.z) M.zoomBy(b.dataset.z === 'in' ? 0.8 : 1.25); });
+  addEventListener('risenmaps:quantum', e => document.getElementById('qmbtn').classList.toggle('on', !!e.detail));
   info.addEventListener('click', () => { const L = legend(); if (L) L.classList.toggle('closed'); });
   // pinch to zoom
   const pts = new Map(); let d0 = 0;

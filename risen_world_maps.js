@@ -415,8 +415,8 @@
     { id: 'human', name: 'THE HUMAN REALM · Earth 9180 / 8080', law: 'the realm of matter', chakra: 'Sacral', hz: 417, col: '#ff8a2a', dims: [1, 3] },
     { id: 'magic', name: 'THE MAGIC REALM', law: 'the realm of light', chakra: 'Solar Plexus', hz: 528, col: '#ffd23a', dims: [4, 5] },
     { id: 'spiritual', name: 'THE SPIRITUAL REALM', law: 'the realm of twilight', chakra: 'Heart', hz: 639, col: '#4aff7a', dims: [6, 7] },
-    { id: 'celestial', name: 'THE CELESTIAL REALM', chakra: 'Throat', hz: 741, col: '#3ab0ff', dims: [8, 9] },
-    { id: 'chrono', name: 'THE CHRONO REALM', chakra: 'Third Eye', hz: 852, col: '#7a6aff', dims: [10, 11] },
+    { id: 'celestial', name: 'THE CELESTIAL REALM', chakra: 'Throat', hz: 741, col: '#3ab0ff', dims: [8, 11] },
+    { id: 'chrono', name: 'CHRONO · HEAVEN', law: 'holds every realm, even the Celestial Planes', chakra: 'Third Eye', hz: 852, col: '#b8a8ff', dims: null, container: true },   // Build 1.39 (Shore): Chrono is heaven — everything is inside it; outside it there is only God. NOT Chronos, the earth sin of greed (Ch 16–17)
     { id: 'oasis', name: 'THE OASIS REALM', chakra: 'Crown', hz: 963, col: '#d89bff', dims: [12, 12] },
   ];
   const DIM_R = d => 1.6 + d * 1.0;                 // radius of dimension shell d (1–12) on the axes
@@ -467,7 +467,19 @@
     for (const [sx, sy] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) { const v = new THREE.Group(); for (let arm2 = 0; arm2 < 3; arm2++) { const pts = []; for (let i = 0; i <= 80; i++) { const t = i / 80, a = arm2 * TAU / 3 + t * 9, r = 0.2 + t * 3.6; pts.push(new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, -t * 2)); } v.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat('#c8c0ff', 0.4))); }
       v.position.set(sx * 15.5, sy * 15.5, -4); P.add(v); anim.push({ vortex: v, dir: sx * sy }); }
     // 6) the realms: a marker on the up chain where each realm's shells cross it (Demonic under the planes, on the down chain)
-    REALMS_X.forEach((R, i) => { const y = R.under ? -DIM_R(7) : R.dims[0] === 1 ? 0 : DIM_R(R.dims[0]);
+    // Build 1.39 — CHRONO (heaven) holds everything: every realm and the planes themselves. Outside Chrono there is only God.
+    // The general law: compared to God, everything is physical. (Chrono is not Chronos, the earth sin of greed in Ch 16–17.)
+    { const CR = 19.5, ch = new THREE.Group(); P.add(ch);
+      const edge = ring(CR, '#d8ccff', 0.9); ch.add(edge); anim.push({ realm: edge, i: 0 });
+      for (let k = 1; k <= 5; k++) { const r2 = ring(CR, '#b8a8ff', 0.22); r2.rotation.y = k * Math.PI / 6; ch.add(r2); }                         // a sphere of rings: heaven all the way round
+      { const r3 = ring(CR, '#b8a8ff', 0.22); r3.rotation.x = Math.PI / 2; ch.add(r3); }
+      const glowC = document.createElement('canvas'); glowC.width = glowC.height = 256; const gx = glowC.getContext('2d');
+      if (gx && gx.createRadialGradient) { const g = gx.createRadialGradient(128, 128, 0, 128, 128, 128); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.72, 'rgba(255,255,255,0)'); g.addColorStop(0.78, 'rgba(255,246,220,.55)'); g.addColorStop(0.9, 'rgba(255,240,200,.22)'); g.addColorStop(1, 'rgba(255,240,200,0)'); gx.fillStyle = g; gx.fillRect(0, 0, 256, 256);
+        const god = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(glowC), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); god.scale.setScalar(CR * 2 / 0.75); ch.add(god); }   // beyond the edge: light
+      const cl = label([['CHRONO · HEAVEN', 34, '#d8ccff'], ['every realm is inside it — even the Celestial Planes', 20, '#fff'], ['(not Chronos, the earth sin of greed — a legend on Earth)', 16, '#a8a0c8']], '#b8a8ff', 660, 120, 11); cl.position.set(-10, CR - 0.6, 0); ch.add(cl); labels.push(cl);
+      const gl = label([['GOD', 40, '#fff6dc'], ['beyond Chrono there is only God', 22, '#fff']], '#fff0c8', 520, 96, 9); gl.position.set(13.5, 16, 0); ch.add(gl); labels.push(gl);
+      const law = label([['THE GENERAL LAW', 26, '#fff6dc'], ['compared to God, everything is physical', 22, '#fff']], '#fff0c8', 560, 86, 9); law.position.set(10, -CR - 2.6, 0); ch.add(law); labels.push(law); }
+    REALMS_X.filter(R => !R.container).forEach((R, i) => { const y = R.under ? -DIM_R(7) : R.dims[0] === 1 ? 0 : DIM_R(R.dims[0]);
       const glowRing = ring(R.under ? 1.1 : 0.85, R.col, 0.9); glowRing.position.set(0, y, 0); P.add(glowRing); anim.push({ realm: glowRing, i });
       const lines = [[R.name, 24, R.col]].concat(R.law ? [[R.law, 20, '#ffffff']] : []).concat([[R.chakra + ' chakra · ' + R.hz + ' Hz' + (R.dims ? ' · D' + R.dims[0] + (R.dims[1] !== R.dims[0] ? '–' + R.dims[1] : '') : ' · under the planes'), 18, '#e8e8f8']]);
       const lb = label(lines, R.col, 560, R.law ? 104 : 78, 7.4 * (R.law ? 1 : 1)); lb.position.set(i % 2 ? -5.6 : 5.6, y + (R.dims && R.dims[0] === 1 ? -3.2 : 0.4), 0.2); P.add(lb); labels.push(lb); });
@@ -491,6 +503,62 @@
     return P;
   }
   function ensurePlanes() { if (!planes && scene) { planes = buildPlanes(); planes.visible = false; scene.add(planes); } return planes; }
+
+  // ---------- THE QUANTUM MAP over 8080 (Build 1.38) ----------
+  // Shore (2026-12-01): on 8080, a setting that lays the Quantum Map (the Celestial Planes) over the solar system, to check that
+  // everything fits inside it. The planes are larger than the galaxies and even the clusters, so the map is centred on our system:
+  // our solar system → our galaxy → the galaxy cluster → the supercluster, all inside the Human realm's shells (D1–3), and the
+  // planes reaching far past them. The Magic, Spiritual, Demonic and Chrono realms (Chrono = the heaven realm in our world) are each
+  // IDENTICAL to our realm: the same cosmos again, as a layer above (or, for the Demonic, below) ours.
+  // Build 1.39: Chrono is heaven and holds ALL of it (it is the edge of the planes page, drawn 300× here); outside it, only God.
+  // NOT TO SCALE — each step out is really thousands of times bigger; the sizes here only keep the order right.
+  const QM_S = 300;   // the Celestial Planes are drawn this many times bigger than on their own page
+  let quantum = null, quantumOn = false;
+  function galaxyTex() {
+    const c = document.createElement('canvas'), W = LITE ? 256 : 512; c.width = c.height = W; const x = c.getContext('2d'); if (!x || !x.createRadialGradient) return null; const H = W / 2;
+    const g = x.createRadialGradient(H, H, 0, H, H, H); g.addColorStop(0, 'rgba(255,240,210,1)'); g.addColorStop(0.12, 'rgba(255,210,160,.6)'); g.addColorStop(0.5, 'rgba(120,140,255,.12)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, W, W);
+    for (let i = 0; i < (LITE ? 1800 : 4200); i++) { const arm = i % 2, t = Math.random(), a = arm * Math.PI + t * 3.4 * Math.PI / 2 * 1.9 + (Math.random() - 0.5) * 0.5, r = (0.06 + t * 0.9) * H;
+      x.fillStyle = Math.random() < 0.3 ? 'rgba(255,200,230,.7)' : 'rgba(180,210,255,.65)'; x.fillRect(H + Math.cos(a) * r, H + Math.sin(a) * r, Math.random() * 2 + 0.6, Math.random() * 2 + 0.6); }
+    return new THREE.CanvasTexture(c);
+  }
+  function buildQuantum() {
+    const Q = new THREE.Group(); Q.name = 'quantum-map-8080'; const labels = [], spinners = [], gal = galaxyTex();
+    const hl = (r, col, op) => ringLine(r, new THREE.Color(col).getHex(), op);
+    const tag = (lines, col, sc, x, y, z, parent) => { const l = label(lines, col, 620, 30 + lines.length * 32, sc); l.position.set(x, y, z); (parent || Q).add(l); labels.push(l); return l; };
+    function cosmos(tint, ours) {   // one realm's whole cosmos: galaxy, cluster, supercluster (and, for ours, the scale ladder)
+      const C = new THREE.Group(), col = new THREE.Color(tint || '#ffffff');
+      const disk = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshBasicMaterial({ map: gal, color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); disk.rotation.x = -Math.PI / 2; C.add(disk); spinners.push(disk);
+      for (let i = 0; i < 26; i++) { const a = Math.random() * TAU, r = 300 + Math.random() * 230, sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: gal, color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); sp.position.set(Math.cos(a) * r, (Math.random() - 0.5) * 120, Math.sin(a) * r); sp.scale.setScalar(26 + Math.random() * 48); C.add(sp); }
+      { const n = LITE ? 700 : 1600, arr = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const f = i % 9, a = f / 9 * TAU + (Math.random() - 0.5) * 0.35, r = 650 + Math.random() * 520; arr.set([Math.cos(a) * r, (Math.random() - 0.5) * 260, Math.sin(a) * r], i * 3); }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(arr, 3)); C.add(new THREE.Points(g, new THREE.PointsMaterial({ color: col, size: 7, transparent: true, opacity: 0.55, depthWrite: false }))); }
+      if (ours) { [[36, '#ffc23a', ['OUR SOLAR SYSTEM', 'the 8080 sun and its planets']], [150, '#c8d8ff', ['OUR GALAXY', '≈ 100,000 light-years across']], [530, '#c69bff', ['THE GALAXY CLUSTER', '≈ 10 million light-years']], [1170, '#9ad8ff', ['THE SUPERCLUSTER', '≈ 500 million light-years']]].forEach(([r, c2, t]) => {
+          C.add(hl(r, c2, 0.55)); tag([[t[0], 30, c2], [t[1], 20, '#e8e8f8']], c2, r * 0.42 + 14, r * 0.72, r * 0.08 + 8, r * 0.72, C); }); }
+      else { const sun = new THREE.Mesh(new THREE.SphereGeometry(5, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffc040 })); C.add(sun); [14, 22, 30].forEach(r => C.add(hl(r, tint, 0.5))); [150, 530, 1170].forEach(r => C.add(hl(r, tint, 0.25))); }
+      return C; }
+    // our realm (the Human realm) at the centre — the live solar system sits in the middle of it
+    Q.add(cosmos(null, true));
+    tag([['THE HUMAN REALM · our universe', 34, '#ff8a2a'], ['the realm of matter · D1–3 of the Quantum Map', 22, '#fff']], '#ff8a2a', 560, 0, -260, 1320);
+    // the realms that are identical to ours, layered above (and the Demonic below)
+    const yOf = id => { const R = REALMS_X.find(r => r.id === id); return R.under ? -DIM_R(7) * QM_S : DIM_R(R.dims[0]) * QM_S; };
+    [['magic', '#ffd23a', 'THE MAGIC REALM', 'the realm of light · identical to ours'], ['spiritual', '#4aff7a', 'THE SPIRITUAL REALM', 'the realm of twilight · identical to ours'],
+     ['demonic', '#ff3a3a', 'THE DEMONIC REALM', 'identical to ours · under it']].forEach(([id, col, nm, sub]) => {
+      const C = cosmos(col, false), y = yOf(id); C.position.y = y; Q.add(C); tag([[nm, 34, col], [sub, 22, '#fff']], col, 560, 0, y + 200, 1250); });
+    // the Quantum Map itself: the Celestial Planes, centred on our system, far bigger than all of it
+    const P = buildPlanes(); P.scale.setScalar(QM_S); Q.add(P); Q.userData.planes = P; P.userData.anim.forEach(A => { if (A.core) A.core.visible = false; });   // our real system sits at the centre instead of the page's small Earth
+    tag([['ALL OF IT IS INSIDE CHRONO · HEAVEN', 40, '#d8ccff'], ['our realm, the Magic, Spiritual and Demonic realms, and the Celestial Planes', 22, '#fff'], ['beyond Chrono there is only God · compared to God, everything is physical', 20, '#fff6dc']], '#b8a8ff', 2000, -2600, 4900, 0);
+    tag([['THE QUANTUM MAP · the Celestial Planes', 40, '#fff'], ['larger than the galaxies and the clusters — centred on our system', 22, '#c8c0ff'], ['not to scale: each step out is really thousands of times bigger', 18, '#9a9ab0']], '#c69bff', 1500, 2600, 4300, 0);
+    Q.userData.labels = labels; Q.userData.update = t => { P.userData.update(t); spinners.forEach((d, k) => { d.rotation.z = t * 0.00002 * (k % 2 ? 1 : -1); }); };
+    return Q;
+  }
+  function setQuantum(on) {
+    if (view !== 'seven' || !seven) return; quantumOn = on;
+    if (on && !quantum) { quantum = buildQuantum(); seven.userData.solar.add(quantum); }
+    if (quantum) quantum.visible = on;
+    cam.near = on ? 2 : 0.1; cam.far = on ? 90000 : 220; cam.updateProjectionMatrix();
+    if (on) { focus = 'quantum'; spin.vy = 0; target = { y: Math.PI + 0.35, x: 0.3, dist: 17000, cx: 0, rate: 1.1 }; } else focusSolar('system');
+    if (ui) ui.querySelectorAll('[data-f=quantum]').forEach(b => b.classList.toggle('on', on));
+    try { window.dispatchEvent(new CustomEvent('risenmaps:quantum', { detail: on })); } catch (e) {}
+  }
   // ---------- THE SEVEN KINGDOMS (saved for a later, bigger part of the story) ----------
   // From the story (Chapter 04 note): seven Superior Eco cores were made for seven societies to create a new Earth; each colony was
   // raised into the sky with a core and a titanium chrysalis aloi being at its centre, and the gravity currents keep the Earth from
@@ -668,7 +736,7 @@
     if (seven && seven.visible) { CLOCK.tick(dt); const U = seven.userData, dec = CLOCK.declination();
       U.planet.rotation.y = (CLOCK.hours / 24) * TAU + Math.PI / 2;   // the planet turns once per game day (24 real minutes)
       U.sunG.position.set(-Math.cos(dec) * U.SUN_DIST, Math.sin(dec) * U.SUN_DIST, 0); U.sunLight.position.copy(U.sunG.position);
-      U.solar.position.copy(U.sunG.position); U.solar.userData.update(t, (CLOCK.day - 1) + CLOCK.hours / 24, spin.dist);
+      U.solar.position.copy(U.sunG.position); if (quantum && quantum.visible) quantum.userData.update(t); U.solar.userData.update(t, (CLOCK.day - 1) + CLOCK.hours / 24, spin.dist);
       U.sunBall.rotation.y = t * 0.00005; U.corona.forEach((c, k) => { c.material.rotation = t * (k === 2 ? 0.00004 : 0); if (k === 0) c.material.opacity = 0.92 + Math.sin(t * 0.003) * 0.08; });
       if (mode === 'screen' && view === 'seven' && ui && (!loop.lastLabel || t - loop.lastLabel > 500)) { loop.lastLabel = t; ui.querySelector('.here').textContent = 'THE SEVEN KINGDOMS · ' + CLOCK.label(); }
       seven.rotation.y = spin.y; seven.rotation.x = spin.x * 0.6; for (const is of seven.userData.isles) { const b = Math.sin(t * 0.0012 + is.userData.phase) * 0.012; is.position.copy(is.userData.base).addScaledVector(is.userData.dir, b); is.userData.core.rotation.y = t * 0.002; is.userData.halo.scale.setScalar(1 + Math.sin(t * 0.004 + is.userData.phase) * 0.2); is.userData.rings.forEach((rg, k) => { rg.rotation.z = t * (k ? -0.0004 : 0.0006) + is.userData.phase; }); } for (const f of seven.userData.ticks) f(t); }
@@ -757,7 +825,7 @@
       + '</div><div style="margin-top:8px;border-top:1px solid rgba(255,255,255,.15);padding-top:8px"><b style="color:#c69bff">THE ZODIAC TRINITY</b>'
       + '<span style="color:#4ae0ff">○ WAVE</span> — circular ripples (1) · <span style="color:#ffd23a">┼ GRID</span> — straight lines, the life grid (2) · <span style="color:#ff4a8a">□ CURRENT</span> — squares (3). Keys 1 / 2 / 3 show or hide each.</div>'
       + '<div style="margin-top:8px;border-top:1px solid rgba(255,255,255,.15);padding-top:8px"><b style="color:#ffc23a">ZODIAC TECHNIQUES IN THE STORY</b>' + Object.entries(MOVES).map(([k, v]) => '<span style="color:' + ELEM[SIGN[k][3]] + '">' + SIGN[k][2] + ' ' + k + ' ' + SIGN[k][0] + '</span>: ' + v.join(', ')).join('<br>') + '</div>';
-    const sb = document.createElement('div'); sb.className = 'solarbar'; sb.innerHTML = '<button data-f="earth">EARTH</button><button data-f="sun">THE SUN</button><button data-f="system">SOLAR SYSTEM</button><button data-f="tower" class="twb">TOWER WORLD</button><button data-f="hour">+1 HOUR</button><span class="hint">F cycles · W Tower World · T +1 hour</span>'; ui.appendChild(sb);
+    const sb = document.createElement('div'); sb.className = 'solarbar'; sb.innerHTML = '<button data-f="earth">EARTH</button><button data-f="sun">THE SUN</button><button data-f="system">SOLAR SYSTEM</button><button data-f="tower" class="twb">TOWER WORLD</button><button data-f="quantum" class="qmb">QUANTUM MAP</button><button data-f="hour">+1 HOUR</button><span class="hint">F cycles · W Tower World · M Quantum Map (8080) · T +1 hour</span>'; ui.appendChild(sb);
     sb.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { if (b.dataset.f === 'hour') addHour(); else focusSolar(b.dataset.f); }));
     document.body.appendChild(ui);
     window.addEventListener('pointerdown', e => { if (mode === 'screen' && view !== 'realm' && e.target === canvas) drag = { x: e.clientX, y: e.clientY }; });
@@ -773,6 +841,7 @@
   function addHour() { CLOCK.hours += 1; if (CLOCK.hours >= 24) { CLOCK.hours -= 24; CLOCK.day++; } }
   let focus = 'earth';
   function focusSolar(which) {   // swing the view: the Earth, the Sun beside it, or the whole solar system from above
+    if (which === 'quantum') { setQuantum(!quantumOn); return; } if (quantumOn && view === 'seven') { quantumOn = false; if (quantum) quantum.visible = false; cam.near = 0.1; cam.far = 220; cam.updateProjectionMatrix(); if (ui) ui.querySelectorAll('[data-f=quantum]').forEach(b => b.classList.remove('on')); try { window.dispatchEvent(new CustomEvent('risenmaps:quantum', { detail: false })); } catch (e) {} }
     const prevFocus = focus; focus = which; spin.vy = 0; const is8080 = view === 'seven';
     if (which === 'sun') target = { y: Math.PI, x: 0.1, dist: 12.5, cx: 3.6, rate: 1.6 };   // the Sun to the right, the Earth still in frame
     else if (which === 'tower') {   // Build 1.35: the Tower World, seen from the side · 1.36: pressing it again visits the other tribes in turn
@@ -784,12 +853,13 @@
   }
   const FOCUS_NEXT = { earth: 'sun', sun: 'system', system: 'earth' };
   function setView(v) {
+    if (quantumOn && v !== 'seven') { quantumOn = false; if (quantum) quantum.visible = false; if (cam) { cam.near = 0.1; cam.far = 220; cam.updateProjectionMatrix(); } try { window.dispatchEvent(new CustomEvent('risenmaps:quantum', { detail: false })); } catch (e) {} }
     view = v; buildUI().querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
     const R = realmLayer(), p = pinAt(HOST().place());
     ui.querySelector('.here').textContent = p ? (p.lvl ? p.lvl + ' · ' : '') + p.name : 'THE MID CITY REALM · year 9180'; drawRealmPins();
-    spin.cx = 0; spin.cy = spin.ly = spin.lz = 0; focus = 'earth'; const isSeven = v === 'seven', isPlanes = v === 'planes'; if (isSeven) ensureSeven(); if (isPlanes) ensurePlanes(); { const sbx = ui.querySelector('.solarbar'); if (sbx) sbx.style.display = v === 'realm' || isPlanes ? 'none' : 'flex'; const tb = ui.querySelector('.solarbar .twb'); if (tb) tb.style.display = v === 'globe' ? '' : 'none'; } ui.querySelector('.legend').hidden = true; if (setup()) { tilt.visible = glow.visible = !isSeven && !isPlanes; if (seven) seven.visible = isSeven; if (planes) planes.visible = isPlanes; }
+    spin.cx = 0; spin.cy = spin.ly = spin.lz = 0; focus = 'earth'; const isSeven = v === 'seven', isPlanes = v === 'planes'; if (isSeven) ensureSeven(); if (isPlanes) ensurePlanes(); { const sbx = ui.querySelector('.solarbar'); if (sbx) sbx.style.display = v === 'realm' || isPlanes ? 'none' : 'flex'; const tb = ui.querySelector('.solarbar .twb'); if (tb) tb.style.display = v === 'globe' ? '' : 'none'; const qb = ui.querySelector('.solarbar .qmb'); if (qb) { qb.style.display = v === 'seven' ? '' : 'none'; qb.classList.remove('on'); } } ui.querySelector('.legend').hidden = true; if (setup()) { tilt.visible = glow.visible = !isSeven && !isPlanes; if (seven) seven.visible = isSeven; if (planes) planes.visible = isPlanes; }
     if (setup()) { drawGlobePins('9180'); drawGlobePins('8080'); }
-    if (isPlanes) { ui.querySelector('.here').textContent = 'THE CELESTIAL PLANES — the realms on the chakra frequencies, dimensions 1–12'; R.style.display = 'none'; R.style.opacity = '0'; show3d(true); canvas.style.opacity = '1'; canvas.style.pointerEvents = 'auto'; target = { y: 0, x: 0, dist: 54, rate: 1.4 }; spin.vy = 0; spin.y = -0.5; spin.x = 0.15; spin.dist = 70; return; }
+    if (isPlanes) { ui.querySelector('.here').textContent = 'THE CELESTIAL PLANES — inside Chrono (heaven); beyond it, only God'; R.style.display = 'none'; R.style.opacity = '0'; show3d(true); canvas.style.opacity = '1'; canvas.style.pointerEvents = 'auto'; target = { y: 0, x: 0, dist: 74, rate: 1.4 }; spin.vy = 0; spin.y = -0.5; spin.x = 0.15; spin.dist = 90; return; }
     if (isSeven) { ui.querySelector('.here').textContent = 'THE SEVEN KINGDOMS — floating colonies over the cracked Earth (saved for a later part of the story)'; ui.querySelector('.legend').hidden = false; R.style.display = 'none'; R.style.opacity = '0'; show3d(true); canvas.style.opacity = '1'; canvas.style.pointerEvents = 'auto'; target = null; spin.vy = 0; spin.y = 0.6; spin.x = 0.3; spin.dist = 4.4; return; }
     if (v === 'globe') { R.style.display = 'none'; R.style.opacity = '0'; show3d(true); canvas.style.opacity = '1'; canvas.style.pointerEvents = 'auto'; spin.vy = 0; spin.y = FACE_Y - 0.5; spin.x = FACE_X; spin.dist = 3.2; target = { y: FACE_Y, x: FACE_X, dist: 2.6, rate: 2.5 }; }
     else { show3d(false); canvas.style.pointerEvents = 'none'; R.style.display = 'block'; R.wrap.style.transition = 'none'; R.wrap.style.transform = 'translate(-50%,-50%) scale(1)'; setTimeout(() => { R.style.opacity = '1'; }, 30); }
@@ -811,7 +881,7 @@
     if (mode !== 'screen') return;
     if (e.code === 'Escape') screen.close();
     if (e.code === 'KeyE') setView(NEXT[view]); if (e.code === 'KeyQ') setView(PREV[view]);
-    if (view !== 'realm') { if (e.code === 'KeyT') addHour(); if (e.code === 'KeyF') focusSolar(FOCUS_NEXT[focus]); if (e.code === 'KeyW' && view === 'globe') focusSolar('tower'); }
+    if (view !== 'realm') { if (e.code === 'KeyT') addHour(); if (e.code === 'KeyF') focusSolar(FOCUS_NEXT[focus]); if (e.code === 'KeyW' && view === 'globe') focusSolar('tower'); if (e.code === 'KeyM' && view === 'seven') setQuantum(!quantumOn); }
     if (view === 'seven') { const T3 = seven.userData.solar.userData.tri; if (e.code === 'Digit1') T3.wave.visible = !T3.wave.visible; if (e.code === 'Digit2') T3.grid.visible = !T3.grid.visible; if (e.code === 'Digit3') T3.current.visible = !T3.current.visible; }
     if (view !== 'realm') { if (e.code === 'ArrowLeft') { spin.y -= 0.15; target = null; } if (e.code === 'ArrowRight') { spin.y += 0.15; target = null; } if (e.code === 'ArrowUp') spin.x = Math.max(-1.2, spin.x - 0.1); if (e.code === 'ArrowDown') spin.x = Math.min(1.2, spin.x + 0.1); }
   }, true);
@@ -836,5 +906,5 @@
   requestAnimationFrame(padTick);
 
   window.RISEN_WORLD_MAPS = window.R8080_MAPS = { opening, screen, PLACES, BEAT_PLACE, SEVEN, setView: v => setView(v), focus: w => focusSolar(w), addHour: () => addHour(),
-    zoomBy: f => { if (target) target.dist = Math.max(1.3, Math.min(120, target.dist * f)); else spin.dist = Math.max(1.3, Math.min(120, spin.dist * f)); }, redraw: () => { if (realm) drawRealmPins(); if (ren) { drawGlobePins('9180'); drawGlobePins('8080'); } }, _dbg: () => { if (!ringMark) return null; const v = new THREE.Vector3(); globe.updateMatrixWorld(true); ringMark.getWorldPosition(v); return { spin: Object.assign({}, spin), FACE_Y, FACE_X, ring: v.toArray().map(n => +n.toFixed(3)) }; } };
+    zoomBy: f => { const mx = quantumOn ? 40000 : 120; if (target) target.dist = Math.max(1.3, Math.min(mx, target.dist * f)); else spin.dist = Math.max(1.3, Math.min(mx, spin.dist * f)); }, quantum: on => setQuantum(on == null ? !quantumOn : !!on), redraw: () => { if (realm) drawRealmPins(); if (ren) { drawGlobePins('9180'); drawGlobePins('8080'); } }, _dbg: () => { if (!ringMark) return null; const v = new THREE.Vector3(); globe.updateMatrixWorld(true); ringMark.getWorldPosition(v); return { spin: Object.assign({}, spin), FACE_Y, FACE_X, ring: v.toArray().map(n => +n.toFixed(3)) }; } };
 }());
