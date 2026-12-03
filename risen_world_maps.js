@@ -817,12 +817,7 @@
       if (i === 1) target = { y: FACE_Y - 0.25, x: FACE_X * 0.8, dist: 2.7, rate: 0.9 };
       if (i === 2) target = { y: FACE_Y, x: FACE_X, dist: 2.05, rate: 1.0 };
       if (i === 3) target = { y: FACE_Y + 0.02, x: FACE_X, dist: 1.45, rate: 1.0 };
-      if (i === 4) {   // dissolve into the realm map and push in on Level 1
-        target = { y: FACE_Y, x: FACE_X, dist: 1.3, rate: 1 };
-        const R = realmLayer(); pinTo('badlands'); R.wrap.style.transition = 'none'; R.wrap.style.transform = 'translate(-50%,-50%) scale(0.55)'; R.style.display = 'block';
-        void R.offsetWidth; setTimeout(() => { R.style.opacity = '1'; R.wrap.style.transition = 'transform 5s cubic-bezier(.4,0,.2,1)'; zoomTo('badlands', 2.6); }, 40); opening.realmAt = performance.now();
-        setTimeout(() => { if (opening.active) canvas.style.opacity = '0'; }, 1400);
-      }
+      if (i === 4) { target = { y: FACE_Y - 0.02, x: FACE_X - 0.07, dist: 1.36, rate: .8 }; opening.realmAt = performance.now(); }   // maps 1.41 (Shore): no realm-map picture — the globe flight ends close in on the Tower World's brown red-rock badlands, where they are
     },
     async end() {
       if (!opening.active) return; opening.active = false;
@@ -832,6 +827,27 @@
       const nar = document.getElementById('narrator'); if (nar) nar.style.background = '';
     },
   };
+
+  // ---------- maps 1.42 · THE JOURNEY (Shore 2026-12-03): Asura and Nova leave the Tower World on the board, go down past Ground Zero
+  // and fly south over the ocean to the white land at the bottom of the 9180 Earth — the ancient temple at its centre.
+  // A pink spark (the dome) runs along the globe from the Tower World to the south; the camera rides with it. Clean fade in / out.
+  const journey = {
+    async run(sec, opt) { if (!show3d(true)) return; sec = sec || 9; mode = 'open'; tilt.visible = glow.visible = true; if (seven) seven.visible = false; if (planes) planes.visible = false;
+      canvas.style.transition = 'opacity 1s ease'; canvas.style.opacity = '0'; setTimeout(() => { canvas.style.opacity = '1'; }, 30);
+      const P = (u, v) => { const lat = (0.5 - v) * Math.PI, phi = u * TAU, th = Math.PI / 2 - lat; return new THREE.Vector3(-Math.cos(phi) * Math.sin(th), Math.cos(th), Math.sin(phi) * Math.sin(th)); };
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.014, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff9ac8 })), halo = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff7aa8, transparent: true, opacity: .35, depthWrite: false }));
+      dot.add(halo); globe.add(dot); const trail = [];
+      const V1 = (opt && opt.toV) || 0.965, U1 = (opt && opt.toU != null) ? opt.toU : REALM.u;
+      spin = { y: FACE_Y, x: FACE_X, vy: 0, dist: 1.36 }; target = null;
+      const t0 = performance.now();
+      await new Promise(res => { const step = () => { const t = Math.min(1, (performance.now() - t0) / (sec * 1000)), e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        const v = REALM.v + (V1 - REALM.v) * e, u = REALM.u + (U1 - REALM.u) * e, alt = 1.012 + Math.sin(Math.min(1, t * 4) * Math.PI / 2) * .012;
+        dot.position.copy(P(u, v).multiplyScalar(alt));
+        if (trail.length < 160 && Math.random() < .5) { const tr = new THREE.Mesh(new THREE.SphereGeometry(0.004, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffc8de, transparent: true, opacity: .7 })); tr.position.copy(dot.position); globe.add(tr); trail.push(tr); }
+        target = { y: FACE_Y - (u - REALM.u) * TAU, x: (0.5 - v) * Math.PI, dist: 1.36 + Math.sin(t * Math.PI) * .75 - t * .12, rate: 3.5 };
+        if (t < 1) requestAnimationFrame(step); else res(); }; step(); });
+      await new Promise(r => setTimeout(r, 900)); canvas.style.opacity = '0'; await new Promise(r => setTimeout(r, 1000));
+      globe.remove(dot); for (const tr of trail) globe.remove(tr); show3d(false); mode = null; target = null; } };
 
   // ---------- 2) the map screen ----------
   let ui = null, view = 'globe', unpause = null, drag = null;
@@ -962,6 +978,6 @@
   }
   requestAnimationFrame(padTick);
 
-  window.RISEN_WORLD_MAPS = window.R8080_MAPS = { opening, screen, PLACES, BEAT_PLACE, SEVEN, setView: v => setView(v), focus: w => focusSolar(w), addHour: () => addHour(),
+  window.RISEN_WORLD_MAPS = window.R8080_MAPS = { opening, journey, screen, PLACES, BEAT_PLACE, SEVEN, setView: v => setView(v), focus: w => focusSolar(w), addHour: () => addHour(),
     zoomBy: f => { const mx = quantumOn ? 40000 : 120; if (target && target.lz) target.dist = target.lz + Math.max(1.3, Math.min(mx, (target.dist - target.lz) * f)); else if (target) target.dist = Math.max(1.3, Math.min(mx, target.dist * f)); else spin.dist = Math.max(1.3, Math.min(mx, spin.dist * f)); }, quantum: on => setQuantum(on == null ? !quantumOn : !!on), nav: id => navTo(id), places: REALM_PLACES, redraw: () => { if (realm) drawRealmPins(); if (ren) { drawGlobePins('9180'); drawGlobePins('8080'); } }, _dbg: () => { if (!ringMark) return null; const v = new THREE.Vector3(); globe.updateMatrixWorld(true); ringMark.getWorldPosition(v); return { spin: Object.assign({}, spin), FACE_Y, FACE_X, ring: v.toArray().map(n => +n.toFixed(3)) }; } };
 }());
